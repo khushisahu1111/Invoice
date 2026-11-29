@@ -94,8 +94,8 @@ Read first: [ARCHITECTURE.md](ARCHITECTURE.md), [BACKEND_SPEC.md](BACKEND_SPEC.m
 - [x] Phase 4: database, duplicates and confirm
 - [x] Phase 5: frontend
 - [x] Phase 6: test invoices and verification log
-- [ ] Phase 7: deploy
-- [ ] Phase 8: docs final pass
+- [x] Phase 7: deploy
+- [x] Phase 8: docs final pass
 
 ## Deviations log
 Record every agreed change from the spec here: date, what changed, why, and who approved it.

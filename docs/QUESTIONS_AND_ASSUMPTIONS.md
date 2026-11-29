@@ -18,10 +18,10 @@ Priority: **P1** = would block go-live · **P2** = shapes the design · **P3** =
 
 | # | Question | Priority | Assumption I made | If I'm wrong |
 |---|----------|----------|-------------------|--------------|
-| 2.1 | Can invoice contents be sent to a third-party AI provider? | P1 | Yes, with a provider that does not train on the data or keep it | I'd need a self-hosted or UK-hosted model, which changes the stack |
+| 2.1 | Can invoice contents be sent to a third-party AI provider? | P1 | Yes in principle, but only with a provider that does not train on the data or keep it. The prototype uses the free Gemini tier, which may use submitted content to improve Google's products, so I tested with made-up invoices only | Real use needs a paid tier with no-training terms, or a self-hosted or UK-hosted model, which changes the stack |
 | 2.2 | Does the data have to stay in the UK? | P1 | Not for the prototype | Hosting and model choice change |
 | 2.3 | Do invoices include personal data (sole traders, home addresses, bank details)? | P1 | Yes, so files are processed in memory and not stored | A DPIA is needed before go-live in either case |
-| 2.4 | How long must records be kept, and where? | P2 | The payment system is the system of record. This tool keeps only duplicate-check keys | The tool might need proper archive storage |
+| 2.4 | How long must records be kept, and where? | P2 | The payment system is the system of record. Uploaded files are never stored. For each confirmed invoice the tool keeps only what duplicate checks and the history need: vendor, invoice number, date, total, currency, status, check codes, override reason and file name (MongoDB Atlas) | The tool might need proper archive storage, or a retention period after which records are deleted |
 | 2.5 | Who is allowed to use the tool? Is there SSO? | P2 | No login in the prototype | Add authentication and roles |
 
 ## 3. The invoices themselves
@@ -30,7 +30,7 @@ Priority: **P1** = would block go-live · **P2** = shapes the design · **P3** =
 |---|----------|----------|-------------------|--------------|
 | 3.1 | Can I see 20–30 real (redacted) invoices, including the worst ones? | P1 | I made my own messy samples | Real data will show failure modes I didn't think of |
 | 3.2 | What share are scans or photos rather than digital PDFs? | P2 | About half | More scans means more 🟡 results |
-| 3.3 | Are any handwritten? | P2 | A few | Handwriting accuracy is lower, so those default to 🟡 |
+| 3.3 | Are any handwritten? | P2 | A few. In testing, the AI read a handwritten invoice correctly but rated every value HIGH confidence, so it is flagged 🟡 only because the AI notes the handwriting (AI notes count as 🟡) | If many are handwritten, I'd add a rule that every scan or photo needs review, rather than relying on the AI to say so |
 | 3.4 | Are they all in GBP and English? | P2 | Mostly. Anything else is flagged | Would need currency handling |
 | 3.5 | Multi-page invoices? Several invoices in one PDF? | P2 | Multi-page yes, multi-invoice no (flagged) | Would need document splitting |
 | 3.6 | Do credit notes come in through the same route? | P2 | Yes, so they're detected and flagged | They would need their own flow |
@@ -39,7 +39,7 @@ Priority: **P1** = would block go-live · **P2** = shapes the design · **P3** =
 
 | # | Question | Priority | Assumption I made | If I'm wrong |
 |---|----------|----------|-------------------|--------------|
-| 4.1 | Which payment system do you use, and which fields does it need? | P1 | The fields in the brief, exported as JSON/CSV | I'd match its import format |
+| 4.1 | Which payment system do you use, and which fields does it need? | P1 | The fields in the brief, available as a JSON download per invoice (no CSV export yet) | I'd match its import format |
 | 4.2 | Do invoices need a purchase order number? Do you match against POs? | P1 | PO number is extracted if present, with no PO matching | PO matching becomes the strongest check |
 | 4.3 | Is there a supplier master list (names, VAT numbers, bank details)? | P1 | Not available | Checking against it would catch fake suppliers and bank detail fraud |
 | 4.4 | Is there an approval threshold (e.g. over £10k needs a second approver)? | P2 | Over £10,000 always gets at least 🟡 | Change the threshold setting |

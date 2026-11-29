@@ -1,9 +1,9 @@
-# The Invoice That Almost Got Paid: <Your Name>
+# The Invoice That Almost Got Paid: khushisahu1111
 
 > An AI-assisted invoice reader for a city council accounts team. It pulls out the fields, checks them, and tells the clerk which invoices are safe to approve and which need a person to look.
 
-**Live demo:** <link to deployed app>
-**Demo video (3–5 min):** <link>
+**Live demo:** https://invoice-6tse.onrender.com (free hosting: the first request after about 15 minutes idle can take up to a minute)
+**Demo video (3–5 min):** (video to be added)
 **Other notes:** [Questions & Assumptions](docs/QUESTIONS_AND_ASSUMPTIONS.md) · [Verification Log](docs/VERIFICATION_LOG.md)
 
 ---
@@ -30,10 +30,10 @@ I couldn't reach the council during this challenge, so I had no real answers. Th
 | # | Question | Why it matters | Answer / what I assumed |
 |---|----------|----------------|-------------------------|
 | 1 | How did last month's double payment happen: same file twice, a re-sent invoice, or a different invoice number? | Decides how "fuzzy" duplicate detection must be | *Unanswered.* I assumed all three, so I match on normalised invoice number + vendor, and also on vendor + amount + date |
-| 2 | Can invoice data be sent to a third-party AI provider? Does it have to stay in the UK/EU? | GDPR, council data policy, supplier bank details | *Unanswered.* I assumed yes, as long as the provider doesn't train on it or keep it. The tool stores nothing by default |
-| 3 | Which fields does the payment system actually need, and in what format? | Defines "done" for extraction and the export format | *Unanswered.* I assumed the fields in the brief, exported as JSON/CSV |
-| 4 | Do invoices have to match a purchase order? Is there a supplier master list? | Matching against known data is the strongest check there is | *Unanswered.* I assumed no access, and left a stub where it would plug in |
-| 5 | What should "safe to approve" mean? Is there a value threshold that always needs a second person? | Sets the rules for each status | *Unanswered.* I made my own rules (see Assumptions) |
+| 2 | Can invoice data be sent to a third-party AI provider? Does it have to stay in the UK/EU? | GDPR, council data policy, supplier bank details | *Unanswered.* For the prototype I used made-up invoices only, because the free Gemini tier may use submitted content to improve Google's products. Real use would need a paid tier or a provider that doesn't train on or keep the data. Uploaded files are never stored; only confirmed invoices' key fields are kept |
+| 3 | Which fields does the payment system actually need, and in what format? | Defines "done" for extraction and the export format | *Unanswered.* I assumed the fields in the brief, with a JSON download per invoice |
+| 4 | Do invoices have to match a purchase order? Is there a supplier master list? | Matching against known data is the strongest check there is | *Unanswered.* I assumed no access. The PO number is extracted, but nothing is matched against POs or a supplier list |
+| 5 | What should "safe to approve" mean? Is there a value threshold that always needs a second person? | Sets the rules for each status | *Unanswered.* I made my own rules (see Assumptions), with £10,000 as the second-approver threshold |
 | 6 | What do the worst scans look like: handwritten, photographed on a phone, faxed? | Sets the accuracy you can expect | *Unanswered.* I tested messy samples I made myself |
 
 ---
@@ -42,15 +42,15 @@ I couldn't reach the council during this challenge, so I had no real answers. Th
 
 - **Location and tax:** UK council, amounts in GBP, VAT at 20% / 5% / 0%. Other currencies are flagged for review, not rejected.
 - **Human in the loop:** the tool never approves or pays. It gives each invoice one of three statuses:
-  - 🟢 **Ready to approve**: every required field found with high confidence, every arithmetic check passes, no duplicate found.
-  - 🟡 **Needs review**: low confidence on a field, a failed check, or a missing optional field. The problem fields are highlighted.
-  - 🔴 **Blocked**: likely duplicate, totals off by more than a rounding margin, missing invoice number or total, or not an invoice at all.
-- **Duplicate memory:** a lightweight store of invoices already processed (<SQLite / browser localStorage / JSON file>) stands in for the payment system's history.
-- **Volume:** hundreds a week means a few per minute at peak. Real-time processing of one invoice at a time is fine, and batch upload is a nice extra.
+  - 🟢 **Ready to approve**: required fields found with high confidence, every arithmetic check passes, no duplicate found, and the AI raised no concerns.
+  - 🟡 **Needs review**: a field the AI wasn't sure about, a line that doesn't multiply out, an unusual VAT rate, an ambiguous date, a note from the AI (e.g. "values are handwritten"), a total over £10,000, or a possible duplicate (same supplier and amount, different date). The problem fields are highlighted. The clerk must tick "I have checked the highlighted fields" to confirm.
+  - 🔴 **Blocked**: a likely or exact duplicate, totals off by more than 2p, a missing invoice number / vendor / date / total, an unreadable amount or date, a credit note, more than one invoice in the file, or not an invoice at all. Duplicates, total errors and credit notes can be overridden with a written reason. The others can't be confirmed until fixed.
+- **Duplicate memory:** a small MongoDB Atlas database of invoices the clerk has confirmed stands in for the payment system's history. Only confirmed invoices count in later duplicate checks.
+- **Volume:** hundreds a week means a few per minute at peak. Real-time processing of one invoice at a time is fine.
 - **One invoice per file.** Multi-invoice PDFs are flagged and not split.
 - **Credit notes** are detected and flagged, not processed as invoices.
 - **No login** in this prototype. A real deployment would sit behind the council's SSO.
-- **Data retention:** uploaded files are processed in memory and not stored. Only the extracted fields needed for duplicate checks are kept.
+- **Data retention:** uploaded files are processed in memory and never written to disk or the database. For each confirmed invoice the tool keeps the vendor, invoice number, date, total, currency, status, check codes, override reason and file name, which is what duplicate checks and the history need.
 
 The full reasoning is in [docs/QUESTIONS_AND_ASSUMPTIONS.md](docs/QUESTIONS_AND_ASSUMPTIONS.md).
 
@@ -61,7 +61,7 @@ The full reasoning is in [docs/QUESTIONS_AND_ASSUMPTIONS.md](docs/QUESTIONS_AND_
 ### Overview
 
 ```
-Upload (PDF / JPG / PNG)
+Upload (PDF / PNG / JPG / WEBP, up to 10 MB)
       │
       ▼
 AI extraction  ──►  structured JSON + per-field confidence + source text
@@ -71,17 +71,18 @@ Deterministic validation (code, not AI)
   • line items sum to subtotal
   • subtotal + VAT = total (±£0.02)
   • VAT rate is a valid UK rate
-  • dates parse, due date ≥ invoice date, not far in the future
+  • dates parse, due date ≥ invoice date, not in the future, not over a year old
+  • ambiguous day/month dates flagged
   • required fields present
       │
       ▼
-Duplicate check against previously processed invoices
+Duplicate check against previously confirmed invoices
       │
       ▼
-Review screen: fields, warnings, status (🟢 / 🟡 / 🔴), clerk can edit & confirm
+Review screen: fields, warnings, status (🟢 / 🟡 / 🔴), clerk can edit, re-check & confirm
       │
       ▼
-Export (JSON / CSV)
+Confirmed invoices saved for future duplicate checks · JSON download
 ```
 
 ### Key design choices
@@ -89,64 +90,76 @@ Export (JSON / CSV)
 | Choice | Why |
 |--------|-----|
 | **The AI extracts, plain code validates** | Language models are good at reading messy layouts and unreliable at arithmetic. Every check that can be done in plain code is done in plain code, so the checks are predictable and testable. |
-| **Structured output with a strict schema** | The model must return valid JSON matching a schema. Missing values are `null`, never guessed. The prompt explicitly forbids inventing values. |
-| **Per-field confidence + source snippet** | The clerk sees the text on the invoice that each value came from, so checking it takes seconds. |
-| **Duplicate check uses normalised keys** | `INV-0042`, `inv 42` and `0042` all normalise to `42`. Matching also falls back to vendor + total + date in case the invoice number differs. |
+| **Structured output with a strict schema** | The model must return valid JSON matching a schema. Missing values are `null`, never guessed. The prompt explicitly forbids inventing values and tells the model to ignore instructions written inside the document. |
+| **Per-field confidence + source snippet** | The clerk sees the text on the invoice that each value came from, next to a preview of the document, so checking takes seconds. |
+| **Duplicate check uses normalised keys** | `INV-0042`, `inv 42` and `0042` all normalise to `42`, and "ACME Ltd" / "Acme Limited" to `acme`. Matching also falls back to vendor + total + date in case the invoice number differs. |
 | **Statuses are rule-based, not AI-judged** | "Safe to approve" has to be explainable. Each status lists the exact reasons behind it. |
-| **The clerk can correct any field** | Corrections re-run validation straight away. |
+| **The server re-checks everything** | Confirming re-runs every check on the server. The browser's claimed status is never trusted. |
+| **The clerk can correct any field** | An edited field is marked "Edited". Confirm stays disabled until the clerk presses Re-check, which re-runs every check on the corrected values. |
 | **Nothing is auto-approved** | The tool sorts invoices for review. It doesn't make payment decisions. |
 
 ### Tech stack
 
-- **Frontend:** <e.g. React / Next.js / Streamlit>
-- **Backend:** <e.g. Python FastAPI / Node>
-- **AI model:** <e.g. Claude (vision + structured output)>. Chosen because it reads scanned images directly, without a separate OCR step
-- **Storage:** <e.g. SQLite> for duplicate detection
-- **Hosting:** <e.g. Vercel / Render / Hugging Face Spaces / Streamlit Community Cloud>
+- **Frontend:** plain HTML, CSS and JavaScript (no framework, no build step), served by the backend. All invoice text is rendered with `textContent`, never as HTML.
+- **Backend:** Java 21, Spring Boot 4.2, Maven wrapper (no Maven install needed)
+- **AI model:** Google Gemini `gemini-3.5-flash-lite` through the REST `generateContent` API with a JSON response schema. Chosen because it reads PDFs and images directly, without a separate OCR step, and has a free tier. The model is a setting (`GEMINI_MODEL`). The planned `gemini-2.5-flash` had been retired for new users, and the 3.x Flash models were overloaded when I built this.
+- **Storage:** MongoDB Atlas (free M0 cluster) for confirmed invoices and duplicate detection
+- **Hosting:** Render free web service, built from the `Dockerfile`
 
 ### Run it locally
 
-```bash
+You need **JDK 21**, a **Gemini API key** (free from https://aistudio.google.com) and a **MongoDB Atlas connection string** (a free M0 cluster is enough).
+
+```powershell
 # 1. Clone
-git clone <repo-url>
-cd <repo-name>
+git clone https://github.com/khushisahu1111/Invoice.git
+cd Invoice
 
-# 2. Install dependencies
-<e.g. pip install -r requirements.txt   or   npm install>
+# 2. Configure (macOS/Linux: cp .env.example .env)
+Copy-Item .env.example .env
+# then edit .env and set:
+#   GEMINI_API_KEY=...        your Gemini key
+#   GEMINI_MODEL=gemini-3.5-flash-lite
+#   MONGODB_URI=mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/
+#   MONGODB_DB=invoice_checker
 
-# 3. Configure
-cp .env.example .env
-# then set your API key in .env:
-# ANTHROPIC_API_KEY=sk-...
+# 3. Start (macOS/Linux: ./mvnw spring-boot:run)
+.\mvnw.cmd spring-boot:run
 
-# 4. Start
-<e.g. uvicorn app.main:app --reload   or   npm run dev>
-
-# 5. Open
-http://localhost:<port>
+# 4. Open
+# http://localhost:8080
 ```
+
+The app refuses to start without `MONGODB_URI`. Without `GEMINI_API_KEY` it starts, but uploads return *"AI is not configured: set GEMINI_API_KEY"*. `.env` is git-ignored. On Render the same four values are set as environment variables.
 
 ### Run the tests
 
-```bash
-<e.g. pytest   or   npm test>
+```powershell
+.\mvnw.cmd test        # macOS/Linux: ./mvnw test
 ```
+
+201 unit and API tests. They need no API key and no database, because the AI and the store are mocked. I checked this on a clean copy with no `.env`.
 
 Sample invoices for testing are in [`samples/`](samples/).
 
 ### Project structure
 
 ```
-├── app/                    # <backend / frontend code>
-│   ├── extract.*           # AI extraction + prompt + schema
-│   ├── validate.*          # arithmetic, date and VAT checks
-│   ├── duplicates.*        # normalisation + duplicate matching
-│   └── status.*            # rules that decide 🟢 / 🟡 / 🔴
-├── samples/                # test invoices (clean + messy)
-├── tests/                  # unit tests for validation & duplicates
-├── docs/
-│   ├── QUESTIONS_AND_ASSUMPTIONS.md
-│   └── VERIFICATION_LOG.md
+├── src/main/java/com/invoicechecker/
+│   ├── ai/           Gemini REST client, extraction prompt, JSON schema, clean-up of the AI's answer
+│   ├── check/        validation rules, duplicate matching, normaliser, status, confirm rules
+│   ├── controller/   REST API (/api/invoices/...) and error handling
+│   ├── model/        data records (Extraction, Field, Check, InvoiceResult, ConfirmedInvoice, ...)
+│   ├── store/        MongoDB store for confirmed invoices
+│   ├── web/          upload checks (file type detected from the file's bytes)
+│   └── config/       settings and the HTTP client
+├── src/main/resources/
+│   ├── application.properties, extraction-schema.json
+│   └── static/       index.html, app.js, style.css (the whole UI)
+├── src/test/java/    201 unit and API tests
+├── samples/          10 made-up invoices: HTML sources, PDF/PNG files, expected values, real results
+├── docs/             specification, questions & assumptions, verification log
+├── Dockerfile        used by Render
 └── README.md
 ```
 
@@ -154,56 +167,81 @@ Sample invoices for testing are in [`samples/`](samples/).
 
 ## How I checked it works
 
-I tested **<N> invoices** across a range of quality and layouts. The full results, including everything the tool got wrong, are in [docs/VERIFICATION_LOG.md](docs/VERIFICATION_LOG.md).
+I tested **10 invoices** across a range of quality and layouts. The full results, including everything the tool got wrong, are in [docs/VERIFICATION_LOG.md](docs/VERIFICATION_LOG.md).
 
 **How I checked:**
 
 1. **Ground truth by hand.** For each test invoice I wrote down the correct values before running the tool, then compared field by field.
-2. **Unit tests** for the parts written in plain code: total checks, VAT checks, date logic, and invoice-number normalisation for duplicates.
-3. **Deliberately broken invoices.** I edited invoices so the totals didn't add up, uploaded the same invoice twice, and changed its number format to see whether the checks caught it.
-4. **Adversarial inputs.** A non-invoice document (a letter), a blank page, a rotated scan.
+2. **Unit tests** for the parts written in plain code: total checks, VAT checks, date logic, invoice-number normalisation and duplicate matching, status rules, and the API (201 tests).
+3. **Deliberately broken invoices.** An invoice whose line items don't add up to the subtotal, and the same invoice re-sent with its number changed from `INV-0042` to `42` and "Ltd" changed to "Limited".
+4. **Adversarial inputs.** A letter instead of an invoice, a credit note, a skewed and blurred scan, a phone photo with a coffee ring, handwritten amounts with a "7" made to look like a "1", and dates like `03/04/2026`.
+5. **The real browser UI**, driven end to end in headless Edge: a 🟢 confirm, a 🟡 confirm with the checkbox, a duplicate override with a reason, and correcting a field then pressing Re-check.
 
 **Summary of results:**
 
 | Metric | Result |
 |--------|--------|
-| Invoices tested | <N> |
-| Fields extracted correctly | <x / y> |
-| Errors the validator caught | <x / y> |
-| Duplicates caught | <x / y> |
-| Times it showed 🟢 when it should not have | <0 is the target; report honestly> |
+| Invoices tested | 10 (clean PDF, scan, phone photo, handwriting, 2-page/28-line PDF, credit note, letter, ...) |
+| Fields extracted correctly | 106 / 108 header fields and 53 / 53 line items (9 invoices; the letter isn't scored) |
+| Errors the validator caught | 5 / 5 planted problems (totals that don't add up, renumbered duplicate, credit note, letter, ambiguous dates) |
+| Duplicates caught | 1 / 1 (`INV-0042` re-sent as `42` from "... Limited", caught as an exact duplicate) |
+| Times it showed 🟢 when it should not have | 1: the phone photo, where every value was right but my rules expected 🟡. 0 times 🟢 with a wrong value. |
 
-**What it got wrong:** <one-line summary, e.g. "misread a handwritten 7 as 1 on a phone photo, but the total check caught it and the status dropped to 🟡">
+**What it got wrong:** the AI rated a handwritten invoice and a phone photo HIGH confidence on every field, so both first came out 🟢. I made the AI's own notes count as 🟡, which fixed the handwritten one. The phone photo still comes out 🟢 (all its values were correct), and that's an open limit.
+
+---
+
+## Known limits
+
+- **Gemini free tier and data use:** Google may use content sent to the free tier to improve its products. Only made-up invoices were used. Real invoices would need a paid tier or a provider with no-training terms, and a DPIA.
+- **AI confidence is self-reported and not reliable.** In testing, Gemini gave HIGH confidence to handwriting and a phone photo. A photo with no AI note can come out 🟢. The arithmetic and duplicate checks don't depend on it, but "the AI wasn't sure" only fires when the AI admits it.
+- **Results can vary between runs.** The same scan gave its VAT number without the "GB" prefix in 2 of 3 reads, even at temperature 0.
+- **Render cold starts:** the free instance sleeps after about 15 minutes idle, and the first request can take up to a minute. The upload screen tells the clerk this.
+- **Long documents are slow:** a 2-page, 28-line invoice took 56 s against a 90 s AI timeout (adjustable with `app.gemini.timeout-seconds`).
+- **One invoice per file:** files with several invoices are flagged, not split.
+- **No login, roles or audit trail.**
+- **No purchase-order or supplier-master matching**, and no bank-detail checks.
+- **UK only:** GBP and UK VAT rates. Other currencies are flagged for review.
+- **The database is reachable from any IP address** (needed for Render's free tier), so the database password is the only protection.
+- **If the database is unreachable,** uploads fail with a generic "Something went wrong", because duplicate checks need it. This fails safe: nothing is shown as 🟢.
+- **Export is a JSON download per invoice.** There is no CSV or direct payment-system export.
 
 ---
 
 ## How I used AI tools
 
-- **<Coding agent, e.g. Claude Code>** for scaffolding the project, writing boilerplate, and drafting unit tests. I reviewed every line, and rewrote <specific parts> where the generated code was wrong or too complex.
-- **<Model, e.g. Claude>** as the extraction engine inside the product.
-- **AI for test data:** <if used, e.g. generating varied fake invoices>. All sample invoices are made up and contain no real supplier data.
-- **Where I didn't trust AI:** arithmetic, duplicate logic and status rules are plain code with tests, because they have to be predictable.
-- **Mistakes the AI made that I caught:** <e.g. the agent's first duplicate check compared raw strings, so `INV-042` ≠ `42`; the model returned a guessed date instead of `null`>
+- **Specification:** the design in [`docs/`](docs/) (architecture, API, validation rules, duplicate logic, UI and test plan) was written first, in a separate AI chat playing the role of a senior developer.
+- **Implementation: Claude Code (coding agent)** built the app from that specification, one phase at a time. It worked under the rules in [`CLAUDE.md`](CLAUDE.md): run the build and tests every phase, report real output, never commit, and stop and ask before changing anything in the spec. I reviewed each phase's report and made every commit myself. Every agreed change from the spec is recorded in the *Deviations log* in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+- **Inside the product:** Google Gemini (`gemini-3.5-flash-lite`) is the extraction engine. It only reads the invoice and never decides anything.
+- **AI for test data:** the coding agent wrote the 10 test invoices as HTML/CSS and turned them into PDFs and PNGs with headless Edge. All names, addresses and VAT numbers are made up. The expected values were written alongside the HTML, before any run.
+- **Where I didn't trust AI:** arithmetic, duplicate logic and status rules are plain Java with unit tests, because they have to be predictable. The server re-runs every check before saving.
+- **Problems caught along the way:**
+  - The spec's model (`gemini-2.5-flash`) returned 404 "no longer available to new users"; the newer Flash models were overloaded. I switched to `gemini-3.5-flash-lite`.
+  - Spring Boot 4 comes with Jackson 3, which rejects JSON missing a true/false field. A controller test caught `/validate` returning 400; one config line fixed it.
+  - The catch-all error handler turned "file not found" (e.g. the browser's `/favicon.ico` request) into a 500 error. Spotted by testing, now a proper 404.
+  - The AI's confidence didn't drop on handwriting (see above). Found by the verification run, so AI notes now trigger 🟡.
+  - The line-items table hid its Confidence column on desktop. Found from a browser screenshot and fixed.
 
 ---
 
 ## What I'd do next with more time
 
 1. **Connect to real data:** match against the supplier master list and purchase orders (three-way match). This is the biggest gain in trust.
-2. **Bank detail change alerts:** flag any invoice whose bank details differ from those on file for that supplier. This is a common fraud pattern (mandate fraud).
-3. **Learn from corrections:** log clerk edits to measure accuracy per field over time and find weak spots.
-4. **Batch upload and a queue view:** sort the week's invoices by status so clerks work on the 🔴 and 🟡 ones first.
-5. **Audit trail:** who uploaded, who changed what, who confirmed. Councils need this for audit.
-6. **Login and roles** through the council's SSO, with a second approver above a value threshold.
-7. **Accessibility review** against WCAG 2.2 AA (a public-sector requirement).
-8. **Data protection impact assessment (DPIA)** before any real data is used, and UK-hosted processing if the council requires it.
-9. **Direct export** in the payment system's import format.
+2. **Don't rely on the AI's own confidence:** for scans and photos, always ask for review or run a second, independent read and compare.
+3. **Bank detail change alerts:** flag any invoice whose bank details differ from those on file for that supplier. This is a common fraud pattern (mandate fraud).
+4. **Learn from corrections:** log clerk edits to measure accuracy per field over time and find weak spots.
+5. **Batch upload and a queue view:** sort the week's invoices by status so clerks work on the 🔴 and 🟡 ones first.
+6. **Audit trail:** who uploaded, who changed what, who confirmed. Councils need this for audit.
+7. **Login and roles** through the council's SSO, with a second approver above a value threshold.
+8. **Accessibility review** against WCAG 2.2 AA (a public-sector requirement).
+9. **Data protection impact assessment (DPIA)** before any real data is used, and UK-hosted processing if the council requires it.
+10. **Direct export** in the payment system's import format.
 
 ---
 
 ## Demo
 
-▶️ **<link to a 3–5 minute video>**
+▶️ **Video: (to be added)**
 
 What the video shows:
 1. A clean invoice → 🟢 Ready to approve
