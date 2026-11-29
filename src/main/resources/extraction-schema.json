@@ -1,0 +1,134 @@
+{
+  "type": "OBJECT",
+  "properties": {
+    "documentType":     { "type": "STRING", "enum": ["INVOICE", "CREDIT_NOTE", "OTHER"] },
+    "multipleInvoices": { "type": "BOOLEAN" },
+    "vendorName": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "vendorAddress": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "vendorVatNumber": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "customerName": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "invoiceNumber": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "purchaseOrderNumber": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "invoiceDate": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "dueDate": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "currency": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "subtotal": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "vatAmount": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "total": {
+      "type": "OBJECT",
+      "properties": {
+        "value":      { "type": "STRING", "nullable": true },
+        "confidence": { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "sourceText": { "type": "STRING", "nullable": true }
+      },
+      "required": ["value", "confidence", "sourceText"]
+    },
+    "lineItems": {
+      "type": "ARRAY",
+      "items": {
+        "type": "OBJECT",
+        "properties": {
+          "description": { "type": "STRING", "nullable": true },
+          "quantity":    { "type": "STRING", "nullable": true },
+          "unitPrice":   { "type": "STRING", "nullable": true },
+          "vatRate":     { "type": "STRING", "nullable": true },
+          "lineTotal":   { "type": "STRING", "nullable": true },
+          "confidence":  { "type": "STRING", "enum": ["HIGH", "MEDIUM", "LOW"] }
+        },
+        "required": ["description", "quantity", "unitPrice", "vatRate", "lineTotal", "confidence"]
+      }
+    },
+    "aiNotes": { "type": "ARRAY", "items": { "type": "STRING" } }
+  },
+  "required": ["documentType", "multipleInvoices", "vendorName", "vendorAddress", "vendorVatNumber",
+               "customerName", "invoiceNumber", "purchaseOrderNumber", "invoiceDate", "dueDate",
+               "currency", "subtotal", "vatAmount", "total", "lineItems", "aiNotes"]
+}
