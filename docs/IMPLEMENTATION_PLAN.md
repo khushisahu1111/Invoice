@@ -92,7 +92,7 @@ Read first: [ARCHITECTURE.md](ARCHITECTURE.md), [BACKEND_SPEC.md](BACKEND_SPEC.m
 - [x] Phase 2: AI extraction
 - [x] Phase 3: validation and status
 - [x] Phase 4: database, duplicates and confirm
-- [ ] Phase 5: frontend
+- [x] Phase 5: frontend
 - [ ] Phase 6: test invoices and verification log
 - [ ] Phase 7: deploy
 - [ ] Phase 8: docs final pass

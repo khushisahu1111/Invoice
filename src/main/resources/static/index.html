@@ -5,9 +5,107 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Invoice Checker</title>
   <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
 </head>
 <body>
-  <h1>Invoice Checker</h1>
-  <script src="app.js"></script>
+  <header class="page-header">
+    <h1>Invoice Checker</h1>
+    <p class="tagline">AI-assisted · a human decides</p>
+  </header>
+
+  <main class="layout">
+    <div class="col col-left">
+      <section id="upload" aria-labelledby="upload-title">
+        <h2 id="upload-title">1. Upload</h2>
+        <div id="drop-zone" class="drop-zone">
+          <p class="drop-text">Drop an invoice here</p>
+          <p class="drop-or">or</p>
+          <label for="file-input" class="file-label">Choose file</label>
+          <input type="file" id="file-input" accept=".pdf,.png,.jpg,.jpeg,.webp">
+          <p class="hint">PDF, PNG, JPG, WEBP · up to 10 MB</p>
+          <p id="file-name" class="file-name"></p>
+        </div>
+        <p id="upload-error" class="inline-error" role="alert"></p>
+        <button type="button" id="read-btn" class="btn btn-primary" disabled>Read invoice</button>
+        <div id="loading" class="loading" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Reading the invoice… this usually takes 10–30 seconds. If the app was asleep, the first request can take about a minute.</span>
+        </div>
+      </section>
+
+      <section id="preview" aria-labelledby="preview-title">
+        <h2 id="preview-title">2. Document preview</h2>
+        <div id="preview-area" class="preview-area">
+          <p class="muted">No document chosen yet.</p>
+        </div>
+      </section>
+    </div>
+
+    <div class="col col-right">
+      <section id="result" aria-labelledby="result-title">
+        <h2 id="result-title">3. Result</h2>
+        <div id="error" class="error-box" role="alert"></div>
+        <div id="status-banner" class="banner" role="status" aria-live="polite"></div>
+        <p id="result-empty" class="muted">Upload an invoice and press “Read invoice” to see the result here.</p>
+
+        <div id="result-content" hidden>
+          <h3>Problems</h3>
+          <ul id="checks" class="checks"></ul>
+          <div id="duplicates"></div>
+
+          <h3>Invoice details <span class="muted small">(editable)</span></h3>
+          <div class="table-scroll">
+            <table id="fields-table" class="data-table fields-table">
+              <thead>
+                <tr><th scope="col">Field</th><th scope="col">Value</th><th scope="col">Confidence</th><th scope="col">Source text</th></tr>
+              </thead>
+              <tbody id="fields-body"></tbody>
+            </table>
+          </div>
+
+          <h3>Line items <span class="muted small">(editable)</span></h3>
+          <div class="table-scroll lines-scroll">
+            <table id="lines-table" class="data-table lines-table">
+              <thead>
+                <tr><th scope="col">#</th><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Unit price</th><th scope="col">VAT %</th><th scope="col">Line total</th><th scope="col">Confidence</th></tr>
+              </thead>
+              <tbody id="lines-body"></tbody>
+            </table>
+          </div>
+
+          <h3>Totals check</h3>
+          <p class="muted small">For display only. The server’s checks above are what count.</p>
+          <div id="totals" class="totals"></div>
+
+          <p id="stale-note" class="stale-note" hidden>You changed a value. Press Re-check.</p>
+
+          <div class="actions">
+            <button type="button" id="recheck-btn" class="btn">Re-check</button>
+            <button type="button" id="download-btn" class="btn">Download JSON</button>
+          </div>
+
+          <div id="confirm-area" class="confirm-area">
+            <div id="ack-row" class="ack-row" hidden>
+              <input type="checkbox" id="ack-checkbox">
+              <label for="ack-checkbox">I have checked the highlighted fields against the document</label>
+            </div>
+            <div id="override-row" class="override-row" hidden>
+              <label for="override-reason">Override reason (required, at least 10 characters)</label>
+              <textarea id="override-reason" rows="3"></textarea>
+            </div>
+            <p id="fix-note" class="fix-note" hidden>Fix the problems above, then Re-check.</p>
+            <button type="button" id="confirm-btn" class="btn btn-primary">Confirm invoice</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <section id="history" class="history" aria-labelledby="history-title">
+    <h2 id="history-title">4. Recently confirmed</h2>
+    <div id="history-content"></div>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
