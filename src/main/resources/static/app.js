@@ -10,6 +10,8 @@
   var ALLOWED_EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "webp"];
   var NON_OVERRIDABLE = ["NOT_AN_INVOICE", "MULTIPLE_INVOICES", "MISSING_REQUIRED", "UNREADABLE_AMOUNT", "UNREADABLE_DATE"];
   var NETWORK_ERROR = "Could not reach the server. Check your connection and try again.";
+  var MIN_REASON = 10;
+  var STAMP_MS = 1600;
 
   var FIELD_ROWS = [
     ["vendorName", "Vendor"],
@@ -40,7 +42,10 @@
   };
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-  var state = { file: null, fileName: null, previewUrl: null, result: null, extraction: null, stale: false, busy: false };
+  var state = {
+    file: null, fileName: null, previewUrl: null,
+    result: null, extraction: null, stale: false, busy: false, disapproving: false
+  };
 
   // ---------------------------------------------------------------- helpers
 
@@ -108,6 +113,10 @@
     return d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   }
 
+  function todayText() {
+    return new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  }
+
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
   function fieldInputId(name) {
@@ -117,6 +126,10 @@
 
   function prefersReducedMotion() {
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function sizeText(bytes) {
+    return bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
   }
 
   // ---------------------------------------------------------------- API
@@ -156,6 +169,7 @@
       return request("POST", "/api/invoices/validate" + q, extraction);
     },
     confirm: function (body) { return request("POST", "/api/invoices/confirm", body); },
+    disapprove: function (body) { return request("POST", "/api/invoices/disapprove", body); },
     history: function () { return request("GET", "/api/invoices"); }
   };
 
@@ -165,9 +179,10 @@
   function clearError() { showError(""); }
 
   var toastTimer = null;
-  function showToast(message) {
+  function showToast(message, kind) {
     var t = $("toast");
     t.textContent = message;
+    t.className = "toast" + (kind === "disapproved" ? " toast-disapproved" : "");
     t.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { t.hidden = true; }, 6000);
@@ -175,12 +190,12 @@
 
   function setBusy(busy) {
     state.busy = busy;
-    $("loading").hidden = !busy;
+    $("loading").hidden = !(busy && state.reading);
     $("read-btn").disabled = busy || !state.file;
     $("file-input").disabled = busy;
     $("recheck-btn").disabled = busy;
     $("download-btn").disabled = busy;
-    updateConfirmEnabled();
+    updateDecisionControls();
   }
 
   // ---------------------------------------------------------------- upload + preview
@@ -204,7 +219,7 @@
     }
     state.file = file;
     state.fileName = file.name;
-    $("file-name").textContent = "Selected: " + file.name;
+    $("file-name").textContent = "Selected: " + file.name + " (" + sizeText(file.size) + ")";
     $("read-btn").disabled = state.busy;
     showPreview(file, ext);
     resetResult();
@@ -233,11 +248,12 @@
   function readInvoice() {
     if (!state.file || state.busy) { return; }
     clearError();
+    state.reading = true;
     setBusy(true);
     api.extract(state.file)
       .then(renderResult)
       .catch(function (err) { showError(err.error || NETWORK_ERROR); })
-      .then(function () { setBusy(false); });
+      .then(function () { state.reading = false; setBusy(false); });
   }
 
   // ---------------------------------------------------------------- result
@@ -246,7 +262,10 @@
     state.result = null;
     state.extraction = null;
     state.stale = false;
+    state.disapproving = false;
     clear($("status-banner"));
+    $("status-banner").className = "banner";
+    $("stamp").hidden = true;
     $("result-content").hidden = true;
     $("result-empty").hidden = false;
   }
@@ -255,11 +274,14 @@
     state.result = result;
     state.extraction = JSON.parse(JSON.stringify(result.extraction));
     state.stale = false;
+    state.disapproving = false;
     if (result.fileName) { state.fileName = result.fileName; }
     $("result-empty").hidden = true;
     $("result-content").hidden = false;
+    $("stamp").hidden = true;
     $("ack-checkbox").checked = false;
     $("override-reason").value = "";
+    $("disapprove-reason").value = "";
     renderBanner(result);
     renderChecks(result.checks || []);
     renderDuplicates(result.duplicates || []);
@@ -269,49 +291,58 @@
     renderActions();
   }
 
+  function countBy(checks, sev) { return checks.filter(function (c) { return c.severity === sev; }).length; }
+
   function renderBanner(result) {
     var banner = $("status-banner");
     clear(banner);
     var checks = result.checks || [];
-    var count = function (sev) { return checks.filter(function (c) { return c.severity === sev; }).length; };
     var icon, title, subtitle, cls;
     if (result.status === "READY") {
       cls = "banner-ready"; icon = "✔"; title = "Ready to approve";
-      subtitle = "All checks passed. Glance over it and confirm.";
+      subtitle = "All checks passed. Glance over it, then approve or disapprove.";
     } else if (result.status === "REVIEW") {
-      var r = count("REVIEW");
       cls = "banner-review"; icon = "⚠"; title = "Needs review";
-      subtitle = plural(r, "item needs", "items need") + " a human look.";
+      subtitle = plural(countBy(checks, "REVIEW"), "item needs", "items need") + " a human look before you decide.";
     } else {
-      var b = count("BLOCK");
       cls = "banner-blocked"; icon = "✖"; title = "Blocked, do not pay";
-      subtitle = plural(b, "problem", "problems") + " must be fixed or overridden.";
+      subtitle = plural(countBy(checks, "BLOCK"), "problem", "problems") + " must be fixed or overridden.";
+    }
+    var meta = state.fileName ? "Read from " + state.fileName : null;
+    if (meta && typeof result.processingMs === "number") {
+      meta += " in " + (result.processingMs / 1000).toFixed(1) + " s";
     }
     banner.className = "banner " + cls;
     banner.appendChild(el("span", { class: "banner-icon", "aria-hidden": "true", text: icon }));
-    banner.appendChild(el("div", null,
-      el("p", { class: "banner-title", text: title }),
-      el("p", { class: "banner-subtitle", text: subtitle })));
+    banner.appendChild(el("p", { class: "banner-title", text: title }));
+    banner.appendChild(el("p", { class: "banner-subtitle", text: subtitle }));
+    if (meta) { banner.appendChild(el("p", { class: "banner-meta", text: meta })); }
   }
 
   function renderChecks(checks) {
     var list = $("checks");
+    var counts = $("check-counts");
     clear(list);
+    clear(counts);
+    var b = countBy(checks, "BLOCK"), r = countBy(checks, "REVIEW"), n = countBy(checks, "INFO");
+    if (b) { counts.appendChild(el("span", { class: "count count-block", text: plural(b, "blocking", "blocking") })); }
+    if (r) { counts.appendChild(el("span", { class: "count count-review", text: r + " to review" })); }
+    if (n) { counts.appendChild(el("span", { class: "count count-info", text: plural(n, "note", "notes") })); }
     if (checks.length === 0) {
-      list.appendChild(el("li", { class: "muted", text: "No problems found." }));
+      counts.appendChild(el("span", { class: "count count-none", text: "All clear" }));
+      list.appendChild(el("li", { class: "no-problems", text: "No problems found." }));
       return;
     }
     checks.forEach(function (c) {
       var sev = SEVERITY[c.severity] || SEVERITY.INFO;
-      var content = [
-        el("span", { class: "check-icon", "aria-hidden": "true", text: sev.icon }),
-        el("span", null, el("span", { class: "visually-hidden", text: sev.label }), c.message || c.code)
-      ];
       var hasField = c.fields && c.fields.length > 0;
       var item = hasField
         ? el("button", { type: "button", class: "check " + sev.cls, onclick: function () { focusField(c.fields[0]); } })
         : el("div", { class: "check " + sev.cls });
-      content.forEach(function (n) { item.appendChild(n); });
+      item.appendChild(el("span", { class: "check-icon", "aria-hidden": "true", text: sev.icon }));
+      item.appendChild(el("span", { class: "check-text" },
+        el("span", { class: "visually-hidden", text: sev.label }), c.message || c.code));
+      if (hasField) { item.appendChild(el("span", { class: "check-go", "aria-hidden": "true", text: "Show field" })); }
       list.appendChild(el("li", null, item));
     });
   }
@@ -346,8 +377,8 @@
             el("th", { scope: "col", text: "Invoice no." }),
             el("th", { scope: "col", text: "Date" }),
             el("th", { scope: "col", text: "Total" }),
-            el("th", { scope: "col", text: "Confirmed at" }),
-            el("th", { scope: "col", text: "Match type" }))),
+            el("th", { scope: "col", text: "Approved" }),
+            el("th", { scope: "col", text: "Match" }))),
           tbody))));
   }
 
@@ -374,7 +405,7 @@
   function confidenceBadge(confidence, edited) {
     if (edited) { return el("span", { class: "badge badge-edited", text: "Edited" }); }
     var c = confidence || "LOW";
-    return el("span", { class: "badge badge-" + c.toLowerCase(), text: c });
+    return el("span", { class: "badge badge-" + c.toLowerCase(), text: c.charAt(0) + c.slice(1).toLowerCase() });
   }
 
   function ensureField(name) {
@@ -399,7 +430,7 @@
         type: "text",
         id: inputId,
         value: f.value === null || f.value === undefined ? "" : String(f.value),
-        placeholder: DATE_FIELDS.indexOf(name) >= 0 ? "yyyy-mm-dd" : null,
+        placeholder: DATE_FIELDS.indexOf(name) >= 0 ? "yyyy-mm-dd" : "not found",
         autocomplete: "off",
         oninput: function (ev) { onFieldEdit({ kind: "field", name: name }, ev.target.value, badgeCell); }
       });
@@ -416,6 +447,7 @@
     clear(tbody);
     var lines = state.extraction.lineItems || [];
     state.extraction.lineItems = lines;
+    $("lines-count").textContent = lines.length ? plural(lines.length, "line", "lines") + " read" : "";
     var hl = highlightMap();
     if (lines.length === 0) {
       tbody.appendChild(el("tr", null, el("td", { colspan: "7", class: "muted", text: "No line items were found." })));
@@ -443,7 +475,7 @@
     });
   }
 
-  /** A clerk edit: mark it edited + HIGH, make the result stale, and block Confirm until Re-check. */
+  /** A clerk edit: mark it edited + HIGH, make the result stale, and block Approve until Re-check. */
   function onFieldEdit(path, rawValue, badgeCell) {
     var value = rawValue.trim() === "" ? null : rawValue;
     if (path.kind === "field") {
@@ -462,7 +494,7 @@
     state.stale = true;
     $("stale-note").hidden = false;
     renderTotals();
-    updateConfirmEnabled();
+    updateDecisionControls();
   }
 
   function renderTotals() {
@@ -479,28 +511,29 @@
     var subPlusVat = sub !== null && vat !== null ? sub + vat : null;
     var show = function (p) { return p === null ? "–" : penceToMoney(p); };
 
-    var dl = el("dl", { class: "totals" });
-    [["Line items sum", linesSum], ["Subtotal", sub], ["VAT", vat], ["Subtotal + VAT", subPlusVat], ["Total", total]]
-      .forEach(function (pair) {
-        dl.appendChild(el("dt", { text: pair[0] }));
-        dl.appendChild(el("dd", { text: show(pair[1]) }));
+    var dl = el("dl", { class: "ledger" });
+    [["Line items add up to", linesSum, ""], ["Subtotal", sub, ""], ["VAT", vat, ""],
+     ["Subtotal + VAT", subPlusVat, "sum"], ["Total on the invoice", total, ""]]
+      .forEach(function (row) {
+        dl.appendChild(el("dt", { class: row[2] || null, text: row[0] }));
+        dl.appendChild(el("dd", { class: row[2] || null, text: show(row[1]) }));
       });
     box.appendChild(dl);
 
     var results = el("ul", { class: "totals-results" });
-    results.appendChild(totalsMark("Lines = subtotal", linesSum, sub));
-    results.appendChild(totalsMark("Subtotal + VAT = total", subPlusVat, total));
+    results.appendChild(totalsMark("Line items match the subtotal", linesSum, sub));
+    results.appendChild(totalsMark("Subtotal + VAT matches the total", subPlusVat, total));
     box.appendChild(results);
   }
 
   function totalsMark(label, a, b) {
     if (a === null || b === null) {
-      return el("li", null, el("span", { class: "muted", text: "– " }), label + ": can’t compare (value missing)");
+      return el("li", null, el("span", { class: "mark", "aria-hidden": "true", text: "–" }), label + ": can’t compare, a value is missing");
     }
     var ok = Math.abs(a - b) <= 2; // same 2p tolerance as the server
-    return el("li", null,
-      el("span", { class: ok ? "mark-ok" : "mark-bad", "aria-hidden": "true", text: ok ? "✓ " : "✖ " }),
-      label + (ok ? ": matches" : ": does not match (difference " + penceToMoney(Math.abs(a - b)) + ")"));
+    return el("li", { class: ok ? "ok" : "bad" },
+      el("span", { class: "mark", "aria-hidden": "true", text: ok ? "✓" : "✖" }),
+      label + (ok ? "" : " (off by " + penceToMoney(Math.abs(a - b)) + ")"));
   }
 
   function hasNonOverridable() {
@@ -509,30 +542,106 @@
     });
   }
 
+  // ---------------------------------------------------------------- the decision
+
   function renderActions() {
     var status = state.result.status;
-    var blockedFixFirst = status === "BLOCKED" && hasNonOverridable();
+    var fixFirst = status === "BLOCKED" && hasNonOverridable();
     $("stale-note").hidden = !state.stale;
     $("ack-row").hidden = status !== "REVIEW";
-    $("override-row").hidden = status !== "BLOCKED" || blockedFixFirst;
-    $("fix-note").hidden = !blockedFixFirst;
-    $("confirm-btn").textContent = status === "BLOCKED" ? "Override and confirm" : "Confirm invoice";
-    updateConfirmEnabled();
+    $("override-row").hidden = status !== "BLOCKED" || fixFirst;
+    $("fix-note").hidden = !fixFirst;
+    $("confirm-btn").textContent = status === "BLOCKED" && !fixFirst ? "Override and approve" : "Approve";
+    showDisapproveMode(state.disapproving);
   }
 
-  function updateConfirmEnabled() {
-    var btn = $("confirm-btn");
-    if (!state.result) { btn.disabled = true; return; }
+  function showDisapproveMode(on) {
+    state.disapproving = on;
+    $("approve-panel").hidden = on;
+    $("disapprove-row").hidden = !on;
+    updateDecisionControls();
+  }
+
+  function updateDecisionControls() {
+    var hasResult = !!state.result;
+    var approve = $("confirm-btn");
+    if (!hasResult) {
+      approve.disabled = true;
+      $("disapprove-btn").disabled = true;
+      $("disapprove-confirm-btn").disabled = true;
+      return;
+    }
     var status = state.result.status;
     var ok = !state.busy && !state.stale;
     if (status === "REVIEW") { ok = ok && $("ack-checkbox").checked; }
     if (status === "BLOCKED") {
-      ok = ok && !hasNonOverridable() && $("override-reason").value.trim().length >= 10;
+      ok = ok && !hasNonOverridable() && $("override-reason").value.trim().length >= MIN_REASON;
     }
-    btn.disabled = !ok;
+    approve.disabled = !ok;
+    $("disapprove-btn").disabled = state.busy;
+    $("disapprove-cancel-btn").disabled = state.busy;
+    $("disapprove-confirm-btn").disabled = state.busy || $("disapprove-reason").value.trim().length < MIN_REASON;
   }
 
-  // ---------------------------------------------------------------- actions
+  /** Lands the stamp on the result, then clears the panel for the next invoice. */
+  function stampAndReset(decision) {
+    var stamp = $("stamp");
+    clear(stamp);
+    stamp.className = "stamp " + (decision === "DISAPPROVED" ? "stamp-disapproved" : "stamp-approved");
+    stamp.appendChild(document.createTextNode(decision === "DISAPPROVED" ? "Disapproved" : "Approved"));
+    stamp.appendChild(el("small", { text: todayText() }));
+    stamp.hidden = false;
+    if (!prefersReducedMotion()) {
+      void stamp.offsetWidth; // restart the animation
+      stamp.classList.add("thump");
+    }
+    return new Promise(function (resolve) {
+      setTimeout(function () { resetResult(); resolve(); }, STAMP_MS);
+    });
+  }
+
+  function approveInvoice() {
+    if (!state.result || state.busy || state.stale) { return; }
+    clearError();
+    var status = state.result.status;
+    var reason = $("override-reason").value.trim();
+    var body = {
+      extraction: state.extraction,
+      fileName: state.fileName,
+      acknowledged: status === "REVIEW" ? $("ack-checkbox").checked : false,
+      overrideReason: status === "BLOCKED" && reason ? reason : null
+    };
+    setBusy(true);
+    api.confirm(body)
+      .then(function () {
+        showToast("Approved and saved. Future uploads will be checked against it.", "approved");
+        loadHistory();
+        return stampAndReset("APPROVED");
+      })
+      .catch(function (err) {
+        showError(err.error || NETWORK_ERROR);
+        if (err.result) { renderResult(err.result); }
+      })
+      .then(function () { setBusy(false); });
+  }
+
+  function disapproveInvoice() {
+    if (!state.result || state.busy) { return; }
+    var reason = $("disapprove-reason").value.trim();
+    if (reason.length < MIN_REASON) { return; }
+    clearError();
+    setBusy(true);
+    api.disapprove({ extraction: state.extraction, fileName: state.fileName, reason: reason })
+      .then(function () {
+        showToast("Disapproved and recorded with your reason.", "disapproved");
+        loadHistory();
+        return stampAndReset("DISAPPROVED");
+      })
+      .catch(function (err) { showError(err.error || NETWORK_ERROR); })
+      .then(function () { setBusy(false); });
+  }
+
+  // ---------------------------------------------------------------- other actions
 
   function recheck() {
     if (!state.extraction || state.busy) { return; }
@@ -561,31 +670,6 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  function confirmInvoice() {
-    if (!state.result || state.busy || state.stale) { return; }
-    clearError();
-    var status = state.result.status;
-    var reason = $("override-reason").value.trim();
-    var body = {
-      extraction: state.extraction,
-      fileName: state.fileName,
-      acknowledged: status === "REVIEW" ? $("ack-checkbox").checked : false,
-      overrideReason: status === "BLOCKED" && reason ? reason : null
-    };
-    setBusy(true);
-    api.confirm(body)
-      .then(function () {
-        showToast("Confirmed and saved. Future uploads will be checked against it.");
-        resetResult();
-        loadHistory();
-      })
-      .catch(function (err) {
-        showError(err.error || NETWORK_ERROR);
-        if (err.result) { renderResult(err.result); }
-      })
-      .then(function () { setBusy(false); });
-  }
-
   // ---------------------------------------------------------------- history
 
   function loadHistory() {
@@ -594,6 +678,7 @@
       .catch(function (err) {
         var box = $("history-content");
         clear(box);
+        $("history-summary").textContent = "";
         box.appendChild(el("p", { class: "inline-error", text: "Could not load the history: " + (err.error || NETWORK_ERROR) }));
       });
   }
@@ -601,12 +686,18 @@
   function renderHistory(list) {
     var box = $("history-content");
     clear(box);
+    var disapproved = list.filter(function (inv) { return inv.decision === "DISAPPROVED"; }).length;
+    var approved = list.length - disapproved;
+    $("history-summary").textContent = list.length
+      ? plural(list.length, "decision", "decisions") + " so far: " + approved + " approved, " + disapproved + " disapproved"
+      : "";
     if (list.length === 0) {
-      box.appendChild(el("p", { class: "muted", text: "No invoices confirmed yet." }));
+      box.appendChild(el("p", { class: "history-empty", text: "No decisions yet. Approved and disapproved invoices will be listed here." }));
       return;
     }
     var tbody = el("tbody");
     list.forEach(function (inv) {
+      var isNo = inv.decision === "DISAPPROVED";
       var status = inv.statusAtConfirm || "";
       tbody.appendChild(el("tr", null,
         el("td", { text: formatDateTime(inv.confirmedAt) }),
@@ -614,19 +705,21 @@
         el("td", { text: inv.invoiceNumber || "–" }),
         el("td", { text: formatDate(inv.invoiceDate) }),
         el("td", { text: formatMoney(inv.total) }),
-        el("td", null, el("span", { class: "badge badge-" + status.toLowerCase(), text: status || "–" })),
-        el("td", { text: inv.overrideReason || "–" })));
+        el("td", null, el("span", { class: "badge " + (isNo ? "badge-disapproved" : "badge-approved"), text: isNo ? "Disapproved" : "Approved" })),
+        el("td", null, el("span", { class: "badge badge-" + status.toLowerCase(), text: status ? status.charAt(0) + status.slice(1).toLowerCase() : "–" })),
+        el("td", { class: "reason-cell", text: (isNo ? inv.disapprovalReason : inv.overrideReason) || "–" })));
     });
     box.appendChild(el("div", { class: "table-scroll" },
       el("table", { class: "data-table", id: "history-table" },
         el("thead", null, el("tr", null,
-          el("th", { scope: "col", text: "Confirmed at" }),
+          el("th", { scope: "col", text: "Decided" }),
           el("th", { scope: "col", text: "Vendor" }),
           el("th", { scope: "col", text: "Invoice no." }),
           el("th", { scope: "col", text: "Invoice date" }),
           el("th", { scope: "col", text: "Total" }),
-          el("th", { scope: "col", text: "Status at confirm" }),
-          el("th", { scope: "col", text: "Override reason" }))),
+          el("th", { scope: "col", text: "Decision" }),
+          el("th", { scope: "col", text: "Tool’s status" }),
+          el("th", { scope: "col", text: "Reason" }))),
         tbody)));
   }
 
@@ -650,9 +743,19 @@
     $("read-btn").addEventListener("click", readInvoice);
     $("recheck-btn").addEventListener("click", recheck);
     $("download-btn").addEventListener("click", downloadJson);
-    $("confirm-btn").addEventListener("click", confirmInvoice);
-    $("ack-checkbox").addEventListener("change", updateConfirmEnabled);
-    $("override-reason").addEventListener("input", updateConfirmEnabled);
+    $("confirm-btn").addEventListener("click", approveInvoice);
+    $("disapprove-btn").addEventListener("click", function () {
+      showDisapproveMode(true);
+      $("disapprove-reason").focus();
+    });
+    $("disapprove-cancel-btn").addEventListener("click", function () {
+      showDisapproveMode(false);
+      $("disapprove-btn").focus();
+    });
+    $("disapprove-confirm-btn").addEventListener("click", disapproveInvoice);
+    $("ack-checkbox").addEventListener("change", updateDecisionControls);
+    $("override-reason").addEventListener("input", updateDecisionControls);
+    $("disapprove-reason").addEventListener("input", updateDecisionControls);
 
     loadHistory();
   }

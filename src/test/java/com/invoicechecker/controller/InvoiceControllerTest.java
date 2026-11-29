@@ -44,6 +44,7 @@ import com.invoicechecker.check.StatusService;
 import com.invoicechecker.check.ValidationService;
 import com.invoicechecker.model.Confidence;
 import com.invoicechecker.model.ConfirmedInvoice;
+import com.invoicechecker.model.Decision;
 import com.invoicechecker.model.DocumentType;
 import com.invoicechecker.model.Extraction;
 import com.invoicechecker.model.Status;
@@ -86,7 +87,8 @@ class InvoiceControllerTest {
 			ConfirmedInvoice i = inv.getArgument(0);
 			return new ConfirmedInvoice("saved-1", i.vendorName(), i.vendorKey(), i.invoiceNumber(),
 					i.invoiceNumberKey(), i.invoiceDate(), i.total(), i.currency(), i.statusAtConfirm(),
-					i.checkCodes(), i.acknowledged(), i.overrideReason(), i.fileName(), i.confirmedAt());
+					i.checkCodes(), i.acknowledged(), i.overrideReason(), i.fileName(), i.confirmedAt(),
+					i.decision(), i.disapprovalReason());
 		});
 	}
 
@@ -94,7 +96,16 @@ class InvoiceControllerTest {
 	private static ConfirmedInvoice confirmedSample01() {
 		return new ConfirmedInvoice("old-1", "Northbridge Office Supplies Ltd", "northbridge office supplies",
 				"INV-0042", "42", "2026-11-16", "300.00", "GBP", Status.READY, List.of(), false, null,
-				"01_clean_digital.pdf", Instant.parse("2026-11-12T10:00:00Z"));
+				"01_clean_digital.pdf", Instant.parse("2026-11-12T10:00:00Z"), Decision.APPROVED, null);
+	}
+
+	private ResultActions disapprove(Extraction e, String reason) throws Exception {
+		Map<String, Object> body = new HashMap<>();
+		body.put("extraction", e);
+		body.put("fileName", "invoice.pdf");
+		body.put("reason", reason);
+		return mvc.perform(post("/api/invoices/disapprove").contentType(MediaType.APPLICATION_JSON)
+				.content(json.writeValueAsString(body)));
 	}
 
 	private String confirmBody(Extraction e, boolean acknowledged, String overrideReason) {
@@ -360,6 +371,59 @@ class InvoiceControllerTest {
 	void confirmWithoutExtractionIs400() throws Exception {
 		mvc.perform(post("/api/invoices/confirm").contentType(MediaType.APPLICATION_JSON)
 						.content("{\"fileName\":\"x.pdf\",\"acknowledged\":true}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error").value("Invalid request body"));
+	}
+
+	@Test
+	void confirmRecordsTheDecisionAsApproved() throws Exception {
+		confirm(TestExtractions.clean().build(), false, null)
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.decision").value("APPROVED"))
+				.andExpect(jsonPath("$.disapprovalReason").doesNotExist());
+	}
+
+	// ---- disapprove ----
+
+	@Test
+	void disapproveReadyInvoiceIs201AndRecordsReason() throws Exception {
+		disapprove(TestExtractions.clean().build(), "  Goods never delivered to the depot  ")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.id").value("saved-1"))
+				.andExpect(jsonPath("$.decision").value("DISAPPROVED"))
+				.andExpect(jsonPath("$.disapprovalReason").value("Goods never delivered to the depot"))
+				.andExpect(jsonPath("$.statusAtConfirm").value("READY"))
+				.andExpect(jsonPath("$.invoiceNumberKey").value("42"))
+				.andExpect(jsonPath("$.confirmedAt").value("2026-11-29T12:00:00Z"));
+		verify(store).save(any());
+	}
+
+	@Test
+	void disapproveWorksEvenForAHardBlock() throws Exception {
+		// A letter can never be approved, but the clerk can always disapprove it.
+		Extraction letter = TestExtractions.clean().withDocumentType(DocumentType.OTHER).build();
+
+		disapprove(letter, "This is a letter, not an invoice")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.decision").value("DISAPPROVED"))
+				.andExpect(jsonPath("$.statusAtConfirm").value("BLOCKED"))
+				.andExpect(jsonPath("$.checkCodes[0]").value("NOT_AN_INVOICE"));
+	}
+
+	@Test
+	void disapproveWithoutAProperReasonIs400() throws Exception {
+		disapprove(TestExtractions.clean().build(), "  no  ")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error").value("Give a reason for disapproving (at least 10 characters)."));
+		disapprove(TestExtractions.clean().build(), null)
+				.andExpect(status().isBadRequest());
+		verify(store, never()).save(any());
+	}
+
+	@Test
+	void disapproveWithoutExtractionIs400() throws Exception {
+		mvc.perform(post("/api/invoices/disapprove").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"fileName\":\"x.pdf\",\"reason\":\"long enough reason\"}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error").value("Invalid request body"));
 	}

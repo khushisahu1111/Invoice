@@ -18,6 +18,7 @@ import com.invoicechecker.check.DuplicateService.DuplicateResult;
 import com.invoicechecker.config.AppProperties;
 import com.invoicechecker.model.Check;
 import com.invoicechecker.model.ConfirmedInvoice;
+import com.invoicechecker.model.Decision;
 import com.invoicechecker.model.DuplicateMatch;
 import com.invoicechecker.model.Field;
 import com.invoicechecker.model.MatchType;
@@ -43,10 +44,47 @@ class DuplicateServiceTest {
 		store.save(confirmed("ACME Ltd", "INV-0042", "2026-11-16", "120.00"));
 	}
 
+	/** An approved record saved before decisions existed (decision null), like the records already in Atlas. */
 	private static ConfirmedInvoice confirmed(String vendor, String number, String date, String total) {
 		return new ConfirmedInvoice(null, vendor, Normalizer.vendorKey(vendor), number,
 				Normalizer.invoiceNumberKey(number), date, total, "GBP", Status.READY, List.of(), false, null,
-				"x.pdf", Instant.parse("2026-11-12T10:00:00Z"));
+				"x.pdf", Instant.parse("2026-11-12T10:00:00Z"), null, null);
+	}
+
+	private static ConfirmedInvoice disapproved(String vendor, String number, String date, String total) {
+		return new ConfirmedInvoice(null, vendor, Normalizer.vendorKey(vendor), number,
+				Normalizer.invoiceNumberKey(number), date, total, "GBP", Status.READY, List.of(), false, null,
+				"x.pdf", Instant.parse("2026-11-20T10:00:00Z"), Decision.DISAPPROVED, "Work not carried out");
+	}
+
+	@Test
+	void previouslyDisapprovedInvoiceWarnsButDoesNotBlock() {
+		store.save(disapproved("Kestrel Grounds Maintenance", "KGM-1187", "2026-11-10", "864.00"));
+
+		DuplicateResult r = check("Kestrel Grounds Maintenance", "KGM-1187", "2026-11-10", "864.00");
+
+		assertThat(r.checks()).hasSize(1);
+		Check c = r.checks().get(0);
+		assertThat(c.code()).isEqualTo("PREVIOUSLY_DISAPPROVED");
+		assertThat(c.severity()).isEqualTo(Severity.REVIEW);
+		assertThat(c.fields()).containsExactly("invoiceNumber");
+		assertThat(c.message()).isEqualTo("Disapproved before, on 20 Nov 2026: Kestrel Grounds Maintenance invoice "
+				+ "KGM-1187 for £864.00. Reason given: Work not carried out");
+		assertThat(r.matches()).as("disapproved records are not listed as duplicates").isEmpty();
+	}
+
+	@Test
+	void disapprovedRecordWithOnlySameSupplierAndAmountIsIgnored() {
+		store.save(disapproved("Kestrel Grounds Maintenance", "KGM-1100", "2026-08-01", "864.00"));
+
+		assertThat(check("Kestrel Grounds Maintenance", "KGM-1187", "2026-11-10", "864.00").checks()).isEmpty();
+	}
+
+	@Test
+	void recordWithoutDecisionCountsAsApproved() {
+		// The record from setUp has decision == null and must still block as an exact duplicate.
+		assertThat(check("ACME Ltd", "INV-0042", "2026-11-16", "120.00").checks())
+				.extracting(Check::code).containsExactly("DUPLICATE_EXACT");
 	}
 
 	private DuplicateResult check(String vendor, String number, String date, String total) {
@@ -67,7 +105,7 @@ class DuplicateServiceTest {
 		assertThat(c.code()).isEqualTo("DUPLICATE_EXACT");
 		assertThat(c.severity()).isEqualTo(Severity.BLOCK);
 		assertThat(c.fields()).containsExactly("invoiceNumber");
-		assertThat(c.message()).isEqualTo("Already confirmed on 12 Nov 2026: ACME Ltd invoice INV-0042 for £120.00.");
+		assertThat(c.message()).isEqualTo("Already approved on 12 Nov 2026: ACME Ltd invoice INV-0042 for £120.00.");
 		DuplicateMatch m = r.matches().get(0);
 		assertThat(m.matchType()).isEqualTo(MatchType.EXACT);
 		assertThat(m.id()).isEqualTo("id-1");
@@ -130,7 +168,7 @@ class DuplicateServiceTest {
 		assertThat(c.severity()).isEqualTo(Severity.REVIEW);
 		assertThat(c.fields()).containsExactly("total", "invoiceDate");
 		assertThat(c.message()).isEqualTo(
-				"Similar invoice confirmed on 12 Nov 2026: ACME Ltd invoice INV-0042 for £120.00 (same supplier and amount).");
+				"Similar invoice approved on 12 Nov 2026: ACME Ltd invoice INV-0042 for £120.00 (same supplier and amount).");
 		assertThat(r.matches().get(0).matchType()).isEqualTo(MatchType.POSSIBLE);
 	}
 

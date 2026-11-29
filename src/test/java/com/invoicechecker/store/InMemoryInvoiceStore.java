@@ -36,7 +36,7 @@ public class InMemoryInvoiceStore implements InvoiceStore {
 		ConfirmedInvoice saved = i.id() != null ? i : new ConfirmedInvoice("id-" + nextId++, i.vendorName(),
 				i.vendorKey(), i.invoiceNumber(), i.invoiceNumberKey(), i.invoiceDate(), i.total(), i.currency(),
 				i.statusAtConfirm(), i.checkCodes(), i.acknowledged(), i.overrideReason(), i.fileName(),
-				i.confirmedAt());
+				i.confirmedAt(), i.decision(), i.disapprovalReason());
 		invoices.removeIf(existing -> existing.id().equals(saved.id()));
 		invoices.add(saved);
 		return saved;

@@ -21,6 +21,7 @@ import com.invoicechecker.ai.ExtractionService;
 import com.invoicechecker.check.InvoiceCheckService;
 import com.invoicechecker.model.ConfirmRequest;
 import com.invoicechecker.model.ConfirmedInvoice;
+import com.invoicechecker.model.DisapproveRequest;
 import com.invoicechecker.model.Extraction;
 import com.invoicechecker.model.InvoiceResult;
 import com.invoicechecker.store.InvoiceStore;
@@ -82,7 +83,15 @@ public class InvoiceController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(saved);
 	}
 
-	/** The 50 most recently confirmed invoices, newest first. */
+	/** The clerk rejects the invoice, with a reason. Always allowed; 400 if the reason is too short. */
+	@PostMapping(path = "/invoices/disapprove", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<ConfirmedInvoice> disapprove(@Valid @RequestBody DisapproveRequest request) {
+		ConfirmedInvoice saved = invoiceCheckService.disapprove(request);
+		log.info("Disapproved: file={} status={}", request.fileName(), saved.statusAtConfirm());
+		return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+	}
+
+	/** The 50 most recent decisions (approved and disapproved), newest first. */
 	@GetMapping("/invoices")
 	public List<ConfirmedInvoice> history() {
 		return store.findRecent(50);

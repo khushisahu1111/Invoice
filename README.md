@@ -45,12 +45,12 @@ I couldn't reach the council during this challenge, so I had no real answers. Th
   - 🟢 **Ready to approve**: required fields found with high confidence, every arithmetic check passes, no duplicate found, and the AI raised no concerns.
   - 🟡 **Needs review**: a field the AI wasn't sure about, a line that doesn't multiply out, an unusual VAT rate, an ambiguous date, a note from the AI (e.g. "values are handwritten"), a total over £10,000, or a possible duplicate (same supplier and amount, different date). The problem fields are highlighted. The clerk must tick "I have checked the highlighted fields" to confirm.
   - 🔴 **Blocked**: a likely or exact duplicate, totals off by more than 2p, a missing invoice number / vendor / date / total, an unreadable amount or date, a credit note, more than one invoice in the file, or not an invoice at all. Duplicates, total errors and credit notes can be overridden with a written reason. The others can't be confirmed until fixed.
-- **Duplicate memory:** a small MongoDB Atlas database of invoices the clerk has confirmed stands in for the payment system's history. Only confirmed invoices count in later duplicate checks.
+- **Duplicate memory:** a small MongoDB Atlas database of the clerk's decisions stands in for the payment system's history. Only approved invoices count as duplicates later. Re-uploading a disapproved invoice shows a 🟡 "disapproved before" warning with the earlier reason.
 - **Volume:** hundreds a week means a few per minute at peak. Real-time processing of one invoice at a time is fine.
 - **One invoice per file.** Multi-invoice PDFs are flagged and not split.
 - **Credit notes** are detected and flagged, not processed as invoices.
 - **No login** in this prototype. A real deployment would sit behind the council's SSO.
-- **Data retention:** uploaded files are processed in memory and never written to disk or the database. For each confirmed invoice the tool keeps the vendor, invoice number, date, total, currency, status, check codes, override reason and file name, which is what duplicate checks and the history need.
+- **Data retention:** uploaded files are processed in memory and never written to disk or the database. For each decision (approve or disapprove) the tool keeps the vendor, invoice number, date, total, currency, the tool's status, check codes, the clerk's reason and the file name, which is what duplicate checks and the history need.
 
 The full reasoning is in [docs/QUESTIONS_AND_ASSUMPTIONS.md](docs/QUESTIONS_AND_ASSUMPTIONS.md).
 
@@ -79,10 +79,14 @@ Deterministic validation (code, not AI)
 Duplicate check against previously confirmed invoices
       │
       ▼
-Review screen: fields, warnings, status (🟢 / 🟡 / 🔴), clerk can edit, re-check & confirm
+Review screen: fields, warnings, status (🟢 / 🟡 / 🔴), clerk can edit & re-check
       │
       ▼
-Confirmed invoices saved for future duplicate checks · JSON download
+The clerk decides: Approve or Disapprove (with a reason)
+      │
+      ▼
+Decisions saved: approved invoices are checked against for duplicates,
+disapproved ones raise a "disapproved before" warning · JSON download
 ```
 
 ### Key design choices
@@ -96,6 +100,7 @@ Confirmed invoices saved for future duplicate checks · JSON download
 | **Statuses are rule-based, not AI-judged** | "Safe to approve" has to be explainable. Each status lists the exact reasons behind it. |
 | **The server re-checks everything** | Confirming re-runs every check on the server. The browser's claimed status is never trusted. |
 | **The clerk can correct any field** | An edited field is marked "Edited". Confirm stays disabled until the clerk presses Re-check, which re-runs every check on the corrected values. |
+| **The clerk makes the final call** | Every invoice ends with the clerk choosing **Approve** or **Disapprove**. A disapproval needs a reason and is kept in the history. Approving follows the status rules: 🟡 needs the "I have checked" box, 🔴 needs a written override reason, and hard blocks (not an invoice, missing total, ...) must be fixed first. |
 | **Nothing is auto-approved** | The tool sorts invoices for review. It doesn't make payment decisions. |
 
 ### Tech stack
@@ -138,7 +143,7 @@ The app refuses to start without `MONGODB_URI`. Without `GEMINI_API_KEY` it star
 .\mvnw.cmd test        # macOS/Linux: ./mvnw test
 ```
 
-201 unit and API tests. They need no API key and no database, because the AI and the store are mocked. I checked this on a clean copy with no `.env`.
+209 unit and API tests. They need no API key and no database, because the AI and the store are mocked. I checked this on a clean copy with no `.env`.
 
 Sample invoices for testing are in [`samples/`](samples/).
 
@@ -156,7 +161,7 @@ Sample invoices for testing are in [`samples/`](samples/).
 ├── src/main/resources/
 │   ├── application.properties, extraction-schema.json
 │   └── static/       index.html, app.js, style.css (the whole UI)
-├── src/test/java/    201 unit and API tests
+├── src/test/java/    209 unit and API tests
 ├── samples/          10 made-up invoices: HTML sources, PDF/PNG files, expected values, real results
 ├── docs/             specification, questions & assumptions, verification log
 ├── Dockerfile        used by Render
@@ -172,10 +177,10 @@ I tested **10 invoices** across a range of quality and layouts. The full results
 **How I checked:**
 
 1. **Ground truth by hand.** For each test invoice I wrote down the correct values before running the tool, then compared field by field.
-2. **Unit tests** for the parts written in plain code: total checks, VAT checks, date logic, invoice-number normalisation and duplicate matching, status rules, and the API (201 tests).
+2. **Unit tests** for the parts written in plain code: total checks, VAT checks, date logic, invoice-number normalisation and duplicate matching, status rules, the approve/disapprove rules, and the API (209 tests).
 3. **Deliberately broken invoices.** An invoice whose line items don't add up to the subtotal, and the same invoice re-sent with its number changed from `INV-0042` to `42` and "Ltd" changed to "Limited".
 4. **Adversarial inputs.** A letter instead of an invoice, a credit note, a skewed and blurred scan, a phone photo with a coffee ring, handwritten amounts with a "7" made to look like a "1", and dates like `03/04/2026`.
-5. **The real browser UI**, driven end to end in headless Edge: a 🟢 confirm, a 🟡 confirm with the checkbox, a duplicate override with a reason, and correcting a field then pressing Re-check.
+5. **The real browser UI**, driven end to end in headless Edge: a 🟢 approval, a 🟡 approval with the checkbox, a duplicate override with a reason, correcting a field then pressing Re-check, a disapproval with a reason, and re-uploading a disapproved invoice.
 
 **Summary of results:**
 
@@ -249,3 +254,4 @@ What the video shows:
 3. An invoice whose totals don't add up → 🔴 Blocked
 4. The same invoice uploaded twice → 🔴 Duplicate detected
 5. A clerk correcting a field and the checks re-running
+6. The clerk's final call: approving one invoice and disapproving another with a reason, then the history

@@ -12,6 +12,8 @@ import com.invoicechecker.check.DuplicateService.DuplicateResult;
 import com.invoicechecker.model.Check;
 import com.invoicechecker.model.ConfirmRequest;
 import com.invoicechecker.model.ConfirmedInvoice;
+import com.invoicechecker.model.Decision;
+import com.invoicechecker.model.DisapproveRequest;
 import com.invoicechecker.model.Extraction;
 import com.invoicechecker.model.Field;
 import com.invoicechecker.model.InvoiceResult;
@@ -88,7 +90,40 @@ public class InvoiceCheckService {
 				request.acknowledged(),
 				reason == null || reason.isEmpty() ? null : reason,
 				request.fileName(),
-				Instant.now(clock));
+				Instant.now(clock),
+				Decision.APPROVED,
+				null);
+		return store.save(invoice);
+	}
+
+	/**
+	 * The clerk rejects the invoice. Always allowed (whatever the status), but a reason is required.
+	 * The checks are re-run on the server so the record shows what the tool found at the time.
+	 */
+	public ConfirmedInvoice disapprove(DisapproveRequest request) {
+		String reason = request.reason() == null ? "" : request.reason().trim();
+		if (reason.length() < 10) {
+			throw new BadRequestException("Give a reason for disapproving (at least 10 characters).");
+		}
+		Extraction e = request.extraction();
+		InvoiceResult result = run(request.fileName(), e, null);
+		String vendorName = val(e.vendorName());
+		String invoiceNumber = val(e.invoiceNumber());
+		ConfirmedInvoice invoice = new ConfirmedInvoice(
+				null,
+				vendorName, Normalizer.vendorKey(vendorName),
+				invoiceNumber, Normalizer.invoiceNumberKey(invoiceNumber),
+				val(e.invoiceDate()),
+				Money.parse(val(e.total())).map(t -> t.toPlainString()).orElse(null),
+				val(e.currency()),
+				result.status(),
+				result.checks().stream().map(Check::code).toList(),
+				false,
+				null,
+				request.fileName(),
+				Instant.now(clock),
+				Decision.DISAPPROVED,
+				reason);
 		return store.save(invoice);
 	}
 

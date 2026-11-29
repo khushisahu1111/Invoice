@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import com.invoicechecker.config.AppProperties;
 import com.invoicechecker.model.Check;
 import com.invoicechecker.model.ConfirmedInvoice;
+import com.invoicechecker.model.Decision;
 import com.invoicechecker.model.DuplicateMatch;
 import com.invoicechecker.model.Extraction;
 import com.invoicechecker.model.Field;
@@ -72,6 +73,15 @@ public class DuplicateService {
 			boolean withinWindow = bothDates
 					&& Math.abs(ChronoUnit.DAYS.between(theirDate.get(), invoiceDate.get())) <= windowDays;
 
+			if (c.decision() == Decision.DISAPPROVED) {
+				// A disapproved invoice is not a duplicate payment risk, but the clerk should know it was rejected before.
+				if ((sameNumber && sameVendor) || (sameNumber && sameTotal) || (sameVendor && sameTotal && sameDate)) {
+					checks.add(new Check("PREVIOUSLY_DISAPPROVED", Severity.REVIEW, disapprovedMessage(c),
+							sameNumber ? List.of("invoiceNumber") : List.of("total", "invoiceDate")));
+				}
+				continue;
+			}
+
 			MatchType type;
 			String code;
 			Severity severity;
@@ -103,13 +113,23 @@ public class DuplicateService {
 	}
 
 	private String message(MatchType type, ConfirmedInvoice c) {
-		String when = c.confirmedAt() == null ? "an earlier date"
-				: CONFIRMED_DATE.format(c.confirmedAt().atZone(clock.getZone()));
-		String amount = Money.parse(c.total()).map(Money::fmt).orElse(Objects.toString(c.total(), "?"));
-		String what = c.vendorName() + " invoice " + c.invoiceNumber() + " for " + amount;
 		return type == MatchType.POSSIBLE
-				? "Similar invoice confirmed on " + when + ": " + what + " (same supplier and amount)."
-				: "Already confirmed on " + when + ": " + what + ".";
+				? "Similar invoice approved on " + when(c) + ": " + what(c) + " (same supplier and amount)."
+				: "Already approved on " + when(c) + ": " + what(c) + ".";
+	}
+
+	private String disapprovedMessage(ConfirmedInvoice c) {
+		String reason = c.disapprovalReason() == null ? "" : " Reason given: " + c.disapprovalReason();
+		return "Disapproved before, on " + when(c) + ": " + what(c) + "." + reason;
+	}
+
+	private String when(ConfirmedInvoice c) {
+		return c.confirmedAt() == null ? "an earlier date" : CONFIRMED_DATE.format(c.confirmedAt().atZone(clock.getZone()));
+	}
+
+	private static String what(ConfirmedInvoice c) {
+		String amount = Money.parse(c.total()).map(Money::fmt).orElse(Objects.toString(c.total(), "?"));
+		return c.vendorName() + " invoice " + c.invoiceNumber() + " for " + amount;
 	}
 
 	private static String val(Field f) {

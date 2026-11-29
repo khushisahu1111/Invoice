@@ -262,6 +262,26 @@ Driven in headless Microsoft Edge through the DevTools protocol against the runn
 
 ---
 
+## Later change: Approve / Disapprove and the new UI (30 November 2026)
+
+After the run above, the clerk's decision became an explicit **Approve** or **Disapprove**, and the UI was redesigned (see the Deviations log). The sample results above are unchanged: the AI and the checks were not touched. The only server-side wording change is that duplicate messages now say "Already approved on…", where the results above say "Already confirmed on…".
+
+Checked in headless Edge against the running app (real Gemini and Atlas), 18 / 18 steps passed:
+
+| Step | Result |
+|------|--------|
+| 🟢 invoice: edit a field (Approve disables, Disapprove stays available), Re-check, Approve | ✅ green "Approved" stamp, history row, panel cleared |
+| Same invoice again → 🔴 duplicate | ✅ "Override and approve" stays disabled until a reason is typed; saved with the reason |
+| Hard block (invoice number cleared) | ✅ Approve disabled with "This can't be approved yet…"; Disapprove opens a reason box; Cancel returns |
+| Disapprove sample #3 | ✅ disabled with a 5-character reason, enabled with a full one; red "Disapproved" stamp; history shows a red Disapproved badge and the reason; summary "8 decisions so far: 7 approved, 1 disapproved" |
+| Re-upload sample #3 after disapproving it | ✅ 🟡 "Disapproved before, on 29 Nov 2026: Brightwater Plumbing & Heating Ltd invoice BPH-2207 for £351.60. Reason given: …" (a warning, not a block) |
+| Phone width (390 px) | ✅ no sideways scrolling of the page; tables scroll inside their boxes |
+| JavaScript errors | none |
+
+Unit and API tests after the change: **209, 0 failures** (8 new: disapprove saves the reason, works on a hard block, rejects a short reason or a missing extraction; confirm records APPROVED; a disapproved match warns instead of blocking; a weak disapproved match is ignored; older records without a decision still count as approved).
+
+---
+
 ## What the tool got wrong (honest list)
 
 | # | Problem | Severity | Caught by a check? | Fix / status |
