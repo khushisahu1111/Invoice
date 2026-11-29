@@ -91,7 +91,7 @@ Read first: [ARCHITECTURE.md](ARCHITECTURE.md), [BACKEND_SPEC.md](BACKEND_SPEC.m
 - [x] Phase 1: skeleton
 - [x] Phase 2: AI extraction
 - [x] Phase 3: validation and status
-- [ ] Phase 4: database, duplicates and confirm
+- [x] Phase 4: database, duplicates and confirm
 - [ ] Phase 5: frontend
 - [ ] Phase 6: test invoices and verification log
 - [ ] Phase 7: deploy
@@ -106,4 +106,5 @@ Record every agreed change from the spec here: date, what changed, why, and who 
 | 2026-11-29 | Default Gemini model changed from `gemini-2.5-flash` to `gemini-3.8-flash` (in `application.properties` and `.env.example`). | `gemini-2.5-flash` returns HTTP 404 "no longer available to new users" for this key; Google's models page lists `gemini-3.8-flash` as the current stable Flash model, free tier, with PDF/image input and structured output. 2.5 Flash also auto-routes to 3.5 Flash-Lite from 1 Dec 2026. | User |
 | 2026-11-29 | Default Gemini model changed again, from `gemini-3.8-flash` to **`gemini-3.5-flash-lite`** (superseding the row above). | `gemini-3.8-flash` and `gemini-3.6-flash` returned HTTP 503 "high demand" on every call for ~15 minutes, even for a one-word text prompt. User asked to switch to a lite model ("3.6 lite"); no 3.6 lite exists for this key, so the closest stable lite model, `gemini-3.5-flash-lite`, was used. It answered sample 01 correctly in ~5 s. Can be switched back with `GEMINI_MODEL` alone, no code change. | User |
 | 2026-11-29 | Added `spring.jackson.deserialization.fail-on-null-for-primitives=false` to `application.properties`. | Jackson 3 (Boot 4) enables `FAIL_ON_NULL_FOR_PRIMITIVES` by default, so `/validate` returned 400 for JSON that omits `edited` / `multipleInvoices` ("Cannot map `null` into type `boolean`"). The line restores the Jackson 2 behaviour the spec assumes (missing = false). | User |
+| 2026-11-29 | Mongo connection properties are `spring.mongodb.uri` / `spring.mongodb.database` (not `spring.data.mongodb.*`); `spring.data.mongodb.auto-index-creation=true` keeps its name. Mongo driver 5.13.0, Spring Data MongoDB 5.2.0. | Spring Boot 4.x renamed them, as ARCHITECTURE §6 anticipates; names confirmed from the Boot 4.2.0 configuration metadata. | Spec (ARCHITECTURE §6) |
 | 2026-11-29 | `GlobalExceptionHandler` catch-all: exceptions that carry their own 4xx status (Spring `ErrorResponse`, e.g. 404 not found, 405 method not allowed) keep that status, as `{"error": "<reason phrase>"}`, with no stack trace logged. All other exceptions are still 500. | Literal spec turned a missing static file (the browser's automatic `/favicon.ico`) into HTTP 500 with a logged stack trace. | User |

@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import com.invoicechecker.ai.AiException;
 import com.invoicechecker.ai.AiNotConfiguredException;
 import com.invoicechecker.ai.AiRateLimitException;
+import com.invoicechecker.check.ConfirmBlockedException;
 import com.invoicechecker.web.BadRequestException;
 
 /** Turns exceptions into {"error": "..."} JSON. Never logs invoice content. */
@@ -54,6 +55,11 @@ public class GlobalExceptionHandler {
 	public ResponseEntity<Map<String, Object>> aiFailed(AiException e) {
 		log.warn("AI extraction failed: {}", e.getMessage());
 		return error(HttpStatus.BAD_GATEWAY, "The AI could not read this file: " + e.getMessage());
+	}
+
+	@ExceptionHandler(ConfirmBlockedException.class)
+	public ResponseEntity<Map<String, Object>> confirmBlocked(ConfirmBlockedException e) {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage(), "result", e.getResult()));
 	}
 
 	@ExceptionHandler(Exception.class)

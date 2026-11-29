@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -14,7 +15,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -26,22 +31,30 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.invoicechecker.TestExtractions;
 import com.invoicechecker.ai.AiException;
 import com.invoicechecker.ai.AiNotConfiguredException;
 import com.invoicechecker.ai.AiRateLimitException;
 import com.invoicechecker.ai.ExtractionService;
+import com.invoicechecker.check.DuplicateService;
 import com.invoicechecker.check.InvoiceCheckService;
 import com.invoicechecker.check.StatusService;
 import com.invoicechecker.check.ValidationService;
+import com.invoicechecker.model.Confidence;
+import com.invoicechecker.model.ConfirmedInvoice;
+import com.invoicechecker.model.DocumentType;
+import com.invoicechecker.model.Extraction;
+import com.invoicechecker.model.Status;
+import com.invoicechecker.store.InvoiceStore;
 import com.invoicechecker.web.FileGuard;
 
 import tools.jackson.databind.json.JsonMapper;
 
 @WebMvcTest(InvoiceController.class)
 @Import({ FileGuard.class, InvoiceCheckService.class, ValidationService.class, StatusService.class,
-		InvoiceControllerTest.FixedClock.class })
+		DuplicateService.class, InvoiceControllerTest.FixedClock.class })
 class InvoiceControllerTest {
 
 	@TestConfiguration
@@ -63,6 +76,40 @@ class InvoiceControllerTest {
 
 	@MockitoBean
 	private ExtractionService extractionService;
+
+	@MockitoBean
+	private InvoiceStore store;
+
+	@BeforeEach
+	void saveReturnsTheInvoiceWithAnId() {
+		when(store.save(any())).thenAnswer(inv -> {
+			ConfirmedInvoice i = inv.getArgument(0);
+			return new ConfirmedInvoice("saved-1", i.vendorName(), i.vendorKey(), i.invoiceNumber(),
+					i.invoiceNumberKey(), i.invoiceDate(), i.total(), i.currency(), i.statusAtConfirm(),
+					i.checkCodes(), i.acknowledged(), i.overrideReason(), i.fileName(), i.confirmedAt());
+		});
+	}
+
+	/** Sample 01 as already confirmed on 12 Nov 2026. */
+	private static ConfirmedInvoice confirmedSample01() {
+		return new ConfirmedInvoice("old-1", "Northbridge Office Supplies Ltd", "northbridge office supplies",
+				"INV-0042", "42", "2026-11-16", "300.00", "GBP", Status.READY, List.of(), false, null,
+				"01_clean_digital.pdf", Instant.parse("2026-11-12T10:00:00Z"));
+	}
+
+	private String confirmBody(Extraction e, boolean acknowledged, String overrideReason) {
+		Map<String, Object> body = new HashMap<>();
+		body.put("extraction", e);
+		body.put("fileName", "invoice.pdf");
+		body.put("acknowledged", acknowledged);
+		body.put("overrideReason", overrideReason);
+		return json.writeValueAsString(body);
+	}
+
+	private ResultActions confirm(Extraction e, boolean acknowledged, String overrideReason) throws Exception {
+		return mvc.perform(post("/api/invoices/confirm").contentType(MediaType.APPLICATION_JSON)
+				.content(confirmBody(e, acknowledged, overrideReason)));
+	}
 
 	private static MockMultipartFile pdf() {
 		return new MockMultipartFile("file", "invoice.pdf", "application/pdf", PDF);
@@ -189,5 +236,145 @@ class InvoiceControllerTest {
 		mvc.perform(post("/api/invoices/validate").contentType(MediaType.APPLICATION_JSON).content("{not json"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error").value("Invalid request body"));
+	}
+
+	@Test
+	void validateFindsDuplicates() throws Exception {
+		when(store.findByVendorKey("northbridge office supplies")).thenReturn(List.of(confirmedSample01()));
+		String body = json.writeValueAsString(TestExtractions.clean()
+				.withInvoiceNumber(TestExtractions.high("42"))
+				.withVendorName(TestExtractions.high("Northbridge Office Supplies Limited")).build());
+
+		mvc.perform(post("/api/invoices/validate").contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("BLOCKED"))
+				.andExpect(jsonPath("$.checks[0].code").value("DUPLICATE_EXACT"))
+				.andExpect(jsonPath("$.duplicates[0].id").value("old-1"))
+				.andExpect(jsonPath("$.duplicates[0].matchType").value("EXACT"));
+	}
+
+	// ---- confirm ----
+
+	@Test
+	void confirmReadyIs201AndSaves() throws Exception {
+		confirm(TestExtractions.clean().build(), false, null)
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.id").value("saved-1"))
+				.andExpect(jsonPath("$.statusAtConfirm").value("READY"))
+				.andExpect(jsonPath("$.vendorKey").value("northbridge office supplies"))
+				.andExpect(jsonPath("$.invoiceNumberKey").value("42"))
+				.andExpect(jsonPath("$.total").value("300.00"))
+				.andExpect(jsonPath("$.invoiceDate").value("2026-11-16"))
+				.andExpect(jsonPath("$.fileName").value("invoice.pdf"))
+				.andExpect(jsonPath("$.overrideReason").doesNotExist())
+				.andExpect(jsonPath("$.confirmedAt").value("2026-11-29T12:00:00Z"));
+		verify(store).save(any());
+	}
+
+	@Test
+	void confirmReviewWithoutAcknowledgementIs400() throws Exception {
+		Extraction review = TestExtractions.clean()
+				.withTotal(TestExtractions.field("300.00", Confidence.MEDIUM, "£300.00", false)).build();
+
+		confirm(review, false, null)
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error")
+						.value("Tick the box to confirm you have checked the highlighted fields."));
+		verify(store, never()).save(any());
+	}
+
+	@Test
+	void confirmReviewWithAcknowledgementIs201() throws Exception {
+		Extraction review = TestExtractions.clean()
+				.withTotal(TestExtractions.field("300.00", Confidence.MEDIUM, "£300.00", false)).build();
+
+		confirm(review, true, null)
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.statusAtConfirm").value("REVIEW"))
+				.andExpect(jsonPath("$.acknowledged").value(true))
+				.andExpect(jsonPath("$.checkCodes[0]").value("LOW_CONFIDENCE"));
+	}
+
+	@Test
+	void confirmDuplicateWithoutReasonIs409WithResult() throws Exception {
+		when(store.findByVendorKey("northbridge office supplies")).thenReturn(List.of(confirmedSample01()));
+
+		confirm(TestExtractions.clean().build(), true, "   ")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error")
+						.value("Blocked invoices need an override reason (at least 10 characters)."))
+				.andExpect(jsonPath("$.result.status").value("BLOCKED"))
+				.andExpect(jsonPath("$.result.checks[0].code").value("DUPLICATE_EXACT"));
+		verify(store, never()).save(any());
+	}
+
+	@Test
+	void confirmDuplicateWithShortReasonIs409() throws Exception {
+		when(store.findByVendorKey("northbridge office supplies")).thenReturn(List.of(confirmedSample01()));
+
+		confirm(TestExtractions.clean().build(), false, "  too short  ") // 9 characters once trimmed
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error")
+						.value("Blocked invoices need an override reason (at least 10 characters)."));
+		verify(store, never()).save(any());
+	}
+
+	@Test
+	void confirmDuplicateWithReasonIs201() throws Exception {
+		when(store.findByVendorKey("northbridge office supplies")).thenReturn(List.of(confirmedSample01()));
+
+		confirm(TestExtractions.clean().build(), false, "  Supplier re-issued; checked with AP lead  ")
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.statusAtConfirm").value("BLOCKED"))
+				.andExpect(jsonPath("$.overrideReason").value("Supplier re-issued; checked with AP lead"))
+				.andExpect(jsonPath("$.checkCodes[0]").value("DUPLICATE_EXACT"));
+	}
+
+	@Test
+	void confirmNotAnInvoiceWithReasonIsStill409() throws Exception {
+		Extraction letter = TestExtractions.clean().withDocumentType(DocumentType.OTHER).build();
+
+		confirm(letter, true, "I really want to confirm this one")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.error")
+						.value("This invoice can't be confirmed until the blocking problems are fixed."))
+				.andExpect(jsonPath("$.result.checks[0].code").value("NOT_AN_INVOICE"));
+		verify(store, never()).save(any());
+	}
+
+	@Test
+	void confirmIgnoresStatusSentByTheBrowser() throws Exception {
+		// The browser claims READY, but the totals don't add up: the server re-checks and blocks it.
+		String body = """
+				{"extraction": %s, "fileName": "invoice.pdf", "acknowledged": true, "status": "READY",
+				 "checks": []}
+				""".formatted(json.writeValueAsString(TestExtractions.clean().withTotal("999.00").build()));
+
+		mvc.perform(post("/api/invoices/confirm").contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.result.checks[0].code").value("TOTAL_MISMATCH"));
+		verify(store, never()).save(any());
+	}
+
+	@Test
+	void confirmWithoutExtractionIs400() throws Exception {
+		mvc.perform(post("/api/invoices/confirm").contentType(MediaType.APPLICATION_JSON)
+						.content("{\"fileName\":\"x.pdf\",\"acknowledged\":true}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error").value("Invalid request body"));
+	}
+
+	// ---- history ----
+
+	@Test
+	void historyReturnsTheFiftyMostRecent() throws Exception {
+		when(store.findRecent(50)).thenReturn(List.of(confirmedSample01()));
+
+		mvc.perform(get("/api/invoices"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].invoiceNumber").value("INV-0042"))
+				.andExpect(jsonPath("$[0].confirmedAt").value("2026-11-12T10:00:00Z"));
+		verify(store).findRecent(50);
 	}
 }

@@ -1,10 +1,13 @@
 package com.invoicechecker.controller;
 
+import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,10 +19,15 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.invoicechecker.ai.ExtractionService;
 import com.invoicechecker.check.InvoiceCheckService;
+import com.invoicechecker.model.ConfirmRequest;
+import com.invoicechecker.model.ConfirmedInvoice;
 import com.invoicechecker.model.Extraction;
 import com.invoicechecker.model.InvoiceResult;
+import com.invoicechecker.store.InvoiceStore;
 import com.invoicechecker.web.FileGuard;
 import com.invoicechecker.web.FileGuard.GuardedFile;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api")
@@ -30,12 +38,14 @@ public class InvoiceController {
 	private final FileGuard fileGuard;
 	private final ExtractionService extractionService;
 	private final InvoiceCheckService invoiceCheckService;
+	private final InvoiceStore store;
 
 	public InvoiceController(FileGuard fileGuard, ExtractionService extractionService,
-			InvoiceCheckService invoiceCheckService) {
+			InvoiceCheckService invoiceCheckService, InvoiceStore store) {
 		this.fileGuard = fileGuard;
 		this.extractionService = extractionService;
 		this.invoiceCheckService = invoiceCheckService;
+		this.store = store;
 	}
 
 	@GetMapping("/health")
@@ -61,6 +71,21 @@ public class InvoiceController {
 	public InvoiceResult validate(@RequestBody Extraction extraction,
 			@RequestParam(name = "fileName", required = false) String fileName) {
 		return invoiceCheckService.run(fileName, extraction, null);
+	}
+
+	/** Re-checks on the server, applies the confirm rules, and saves. 400 / 409 if the rules say no. */
+	@PostMapping(path = "/invoices/confirm", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<ConfirmedInvoice> confirm(@Valid @RequestBody ConfirmRequest request) {
+		ConfirmedInvoice saved = invoiceCheckService.confirm(request);
+		log.info("Confirmed: file={} status={} acknowledged={} override={}",
+				request.fileName(), saved.statusAtConfirm(), saved.acknowledged(), saved.overrideReason() != null);
+		return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+	}
+
+	/** The 50 most recently confirmed invoices, newest first. */
+	@GetMapping("/invoices")
+	public List<ConfirmedInvoice> history() {
+		return store.findRecent(50);
 	}
 
 }
