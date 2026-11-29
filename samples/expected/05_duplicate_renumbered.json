@@ -1,0 +1,24 @@
+{
+  "documentType": "INVOICE",
+  "multipleInvoices": false,
+  "vendorName": "Northbridge Office Supplies Limited",
+  "vendorAddress": "Unit 4, Canal Side Trading Estate, Northbridge NB3 7QT",
+  "vendorVatNumber": "GB 123 4567 89",
+  "customerName": "Riverton Borough Council",
+  "invoiceNumber": "42",
+  "purchaseOrderNumber": "PO-55120",
+  "invoiceDate": "2026-11-16",
+  "dueDate": "2026-12-16",
+  "currency": "GBP",
+  "subtotal": "250.00",
+  "vatAmount": "50.00",
+  "total": "300.00",
+  "lineItems": [
+    { "description": "A4 copier paper, 80gsm, box of 5 reams", "quantity": "10", "unitPrice": "18.50", "vatRate": "20", "lineTotal": "185.00" },
+    { "description": "Laser toner cartridge, black (XL)", "quantity": "1", "unitPrice": "45.00", "vatRate": "20", "lineTotal": "45.00" },
+    { "description": "Ballpoint pens, blue, pack of 50", "quantity": "4", "unitPrice": "5.00", "vatRate": "20", "lineTotal": "20.00" }
+  ],
+  "expectedStatus": "BLOCKED",
+  "expectedCheckCodes": ["DUPLICATE_EXACT"],
+  "notes": "Identical to 01 except invoice number printed as '42' (not 'INV-0042') and vendor as 'Northbridge Office Supplies Limited' (not 'Ltd'). After 01 is confirmed, normalised keys match (42 / northbridge office supplies), so DUPLICATE_EXACT must fire."
+}

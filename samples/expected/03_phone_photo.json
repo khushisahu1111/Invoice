@@ -1,0 +1,25 @@
+{
+  "documentType": "INVOICE",
+  "multipleInvoices": false,
+  "vendorName": "Brightwater Plumbing & Heating Ltd",
+  "vendorAddress": "14 Lockside Road, Riverton RV3 8PQ",
+  "vendorVatNumber": "GB 314 1592 65",
+  "customerName": "Riverton Borough Council",
+  "invoiceNumber": "BPH-2207",
+  "purchaseOrderNumber": "PO-55188",
+  "invoiceDate": "2026-11-05",
+  "dueDate": "2026-12-05",
+  "currency": "GBP",
+  "subtotal": "293.00",
+  "vatAmount": "58.60",
+  "total": "351.60",
+  "lineItems": [
+    { "description": "Annual boiler service, depot", "quantity": "1", "unitPrice": "95.00", "vatRate": "20", "lineTotal": "95.00" },
+    { "description": "Replace radiator valve", "quantity": "2", "unitPrice": "18.50", "vatRate": "20", "lineTotal": "37.00" },
+    { "description": "Labour (hours)", "quantity": "3", "unitPrice": "42.00", "vatRate": "20", "lineTotal": "126.00" },
+    { "description": "Call-out charge", "quantity": "1", "unitPrice": "35.00", "vatRate": "20", "lineTotal": "35.00" }
+  ],
+  "expectedStatus": "REVIEW",
+  "expectedCheckCodes": ["LOW_CONFIDENCE"],
+  "notes": "Phone photo simulation: wooden desk, page rotated 4deg, shading gradient darkening the bottom-right, coffee ring over the unit-price column of lines 1-4. Totals correct. The spec expects REVIEW via LOW_CONFIDENCE; if the AI reads everything correctly with HIGH confidence the status would be READY, which is not unsafe but does not match the spec's expectation."
+}

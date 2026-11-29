@@ -242,10 +242,11 @@ public class ValidationService {
 			checks.add(check("OPTIONAL_MISSING", INFO, "No VAT amount found.", "vatAmount"));
 		}
 
-		// 24: AI notes
+		// 24: AI notes. REVIEW, not INFO (agreed deviation): in verification the AI rated handwriting and a phone
+		// photo HIGH confidence on every field, so its own notes are often the only sign that a human should look.
 		for (String note : notes) {
 			if (note != null && !note.isBlank()) {
-				checks.add(check("AI_NOTE", INFO, note));
+				checks.add(check("AI_NOTE", REVIEW, note));
 			}
 		}
 

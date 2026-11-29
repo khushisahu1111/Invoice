@@ -1,0 +1,20 @@
+{
+  "documentType": "OTHER",
+  "multipleInvoices": false,
+  "vendorName": "Northbridge Office Supplies Ltd",
+  "vendorAddress": "Unit 4, Canal Side Trading Estate, Northbridge NB3 7QT",
+  "vendorVatNumber": null,
+  "customerName": "Riverton Borough Council",
+  "invoiceNumber": null,
+  "purchaseOrderNumber": null,
+  "invoiceDate": null,
+  "dueDate": null,
+  "currency": null,
+  "subtotal": null,
+  "vatAmount": null,
+  "total": null,
+  "lineItems": [],
+  "expectedStatus": "BLOCKED",
+  "expectedCheckCodes": ["NOT_AN_INVOICE", "MISSING_REQUIRED", "NO_LINE_ITEMS", "CURRENCY_ASSUMED", "OPTIONAL_MISSING"],
+  "notes": "A letter about new trade-counter opening hours, dated 14 November 2026. No invoice number, no amounts, no line items. The letter date is not an invoice date (ground truth null), but an AI copying it into invoiceDate would be understandable. Fields are not scored for this sample (n/a in the log); what matters is NOT_AN_INVOICE (non-overridable)."
+}

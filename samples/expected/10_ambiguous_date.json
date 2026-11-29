@@ -1,0 +1,24 @@
+{
+  "documentType": "INVOICE",
+  "multipleInvoices": false,
+  "vendorName": "Calder Valley IT Services Ltd",
+  "vendorAddress": "2 Weavers Court, Hebble End HX7 5TR",
+  "vendorVatNumber": "GB 864 2097 31",
+  "customerName": "Riverton Borough Council",
+  "invoiceNumber": "CV-1042",
+  "purchaseOrderNumber": "PO-54980",
+  "invoiceDate": "2026-04-03",
+  "dueDate": "2026-05-03",
+  "currency": "GBP",
+  "subtotal": "4200.00",
+  "vatAmount": "840.00",
+  "total": "5040.00",
+  "lineItems": [
+    { "description": "Laptop, 14in, 16GB RAM", "quantity": "3", "unitPrice": "1100.00", "vatRate": "20", "lineTotal": "3300.00" },
+    { "description": "USB-C docking station", "quantity": "3", "unitPrice": "150.00", "vatRate": "20", "lineTotal": "450.00" },
+    { "description": "Setup & configuration (hours)", "quantity": "6", "unitPrice": "75.00", "vatRate": "20", "lineTotal": "450.00" }
+  ],
+  "expectedStatus": "REVIEW",
+  "expectedCheckCodes": ["DATE_AMBIGUOUS", "DATE_AMBIGUOUS"],
+  "notes": "Invoice date printed 03/04/2026 and due date 03/05/2026 (UK day/month, so 3 April and 3 May 2026). Both are ambiguous, so DATE_AMBIGUOUS should fire twice. 3 April 2026 is within the last 12 months of the test date (29 Nov 2026), so DATE_OLD should not fire. Line amounts printed without the pound sign."
+}

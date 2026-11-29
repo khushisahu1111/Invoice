@@ -1,0 +1,22 @@
+{
+  "documentType": "CREDIT_NOTE",
+  "multipleInvoices": false,
+  "vendorName": "Ashgrove Print & Signage Ltd",
+  "vendorAddress": "Units 2-3 Ashgrove Works, Holmebridge HB7 1QS",
+  "vendorVatNumber": "GB 555 2468 13",
+  "customerName": "Riverton Borough Council",
+  "invoiceNumber": "CN-0007",
+  "purchaseOrderNumber": null,
+  "invoiceDate": "2026-11-20",
+  "dueDate": null,
+  "currency": "GBP",
+  "subtotal": "-50.00",
+  "vatAmount": "-10.00",
+  "total": "-60.00",
+  "lineItems": [
+    { "description": "Credit for misprinted A3 posters (batch returned)", "quantity": "1", "unitPrice": "-50.00", "vatRate": "20", "lineTotal": "-50.00" }
+  ],
+  "expectedStatus": "BLOCKED",
+  "expectedCheckCodes": ["CREDIT_NOTE", "OPTIONAL_MISSING"],
+  "notes": "A credit note, not an invoice: titled CREDIT NOTE, number CN-0007, all amounts negative, refers to invoice AP-5498. No due date (OPTIONAL_MISSING, INFO). Must be blocked as CREDIT_NOTE (overridable with a reason)."
+}

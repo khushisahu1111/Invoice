@@ -547,7 +547,7 @@ class ValidationServiceTest {
 	}
 
 	@Nested
-	class Rule22to24Info {
+	class Rule22to24InfoAndAiNotes {
 
 		@Test
 		void currencyAssumed() {
@@ -567,11 +567,18 @@ class ValidationServiceTest {
 		}
 
 		@Test
-		void aiNotes() {
+		void aiNotesNeedReview() {
+			// Deviation from the spec (INFO): the AI's own notes are REVIEW, because its confidence was
+			// HIGH on handwriting in verification sample 07 and only its note flagged it.
 			List<Check> checks = validate(clean().withAiNotes(List.of("amounts handwritten", "page 2 cut off")));
 			assertThat(checks).extracting(Check::code).containsExactly("AI_NOTE", "AI_NOTE");
 			assertThat(checks).extracting(Check::message).containsExactly("amounts handwritten", "page 2 cut off");
-			assertThat(checks).allMatch(c -> c.severity() == Severity.INFO);
+			assertThat(checks).allMatch(c -> c.severity() == Severity.REVIEW);
+		}
+
+		@Test
+		void blankAiNotesAreIgnored() {
+			assertThat(validate(clean().withAiNotes(List.of("  ", "")))).isEmpty();
 		}
 	}
 

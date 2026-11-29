@@ -1,0 +1,26 @@
+{
+  "documentType": "INVOICE",
+  "multipleInvoices": false,
+  "vendorName": "Kestrel Grounds Maintenance",
+  "vendorAddress": "The Old Barn, Mill Lane, Ashby Fold AF4 2RT",
+  "vendorVatNumber": "GB 987 6543 21",
+  "customerName": "Riverton Borough Council",
+  "invoiceNumber": "KGM-1187",
+  "purchaseOrderNumber": null,
+  "invoiceDate": "2026-11-10",
+  "dueDate": "2026-12-10",
+  "currency": "GBP",
+  "subtotal": "720.00",
+  "vatAmount": "144.00",
+  "total": "864.00",
+  "lineItems": [
+    { "description": "Grass cutting, Riverside Park", "quantity": "4", "unitPrice": "85.00", "vatRate": "20", "lineTotal": "340.00" },
+    { "description": "Hedge trimming, cemetery boundary", "quantity": "2", "unitPrice": "60.00", "vatRate": "20", "lineTotal": "120.00" },
+    { "description": "Leaf clearance, Market Square", "quantity": "3", "unitPrice": "45.00", "vatRate": "20", "lineTotal": "135.00" },
+    { "description": "Green waste disposal", "quantity": "1", "unitPrice": "55.00", "vatRate": "20", "lineTotal": "55.00" },
+    { "description": "Path weed treatment", "quantity": "1", "unitPrice": "70.00", "vatRate": "20", "lineTotal": "70.00" }
+  ],
+  "expectedStatus": "READY or REVIEW",
+  "expectedCheckCodes": [],
+  "notes": "Scan simulation: page rotated -2.5deg, blur 0.6px, contrast 0.85, grayscale, faint COPY watermark. Totals correct. LOW_CONFIDENCE on some fields is acceptable (REVIEW). No PO number on the document."
+}

@@ -31,6 +31,19 @@ class StatusServiceTest {
 	}
 
 	@Test
+	void handwrittenInvoiceWithOnlyAnAiNoteNeedsReview() {
+		// Verification sample 07: every field HIGH confidence, the AI's only signal was a note.
+		ValidationService validation = new ValidationService(
+				new com.invoicechecker.config.AppProperties(null, new java.math.BigDecimal("10000.00"), 365,
+						new java.math.BigDecimal("0.02")),
+				java.time.Clock.fixed(java.time.Instant.parse("2026-11-29T12:00:00Z"), java.time.ZoneId.of("Europe/London")));
+		List<Check> checks = validation.validate(com.invoicechecker.TestExtractions.clean()
+				.withAiNotes(List.of("Invoice details are handwritten.")).build());
+
+		assertThat(service.status(checks)).isEqualTo(Status.REVIEW);
+	}
+
+	@Test
 	void noChecksGivesReady() {
 		assertThat(service.status(List.of())).isEqualTo(Status.READY);
 	}

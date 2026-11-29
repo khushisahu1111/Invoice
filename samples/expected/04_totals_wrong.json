@@ -1,0 +1,24 @@
+{
+  "documentType": "INVOICE",
+  "multipleInvoices": false,
+  "vendorName": "Ashgrove Print & Signage Ltd",
+  "vendorAddress": "Units 2-3 Ashgrove Works, Holmebridge HB7 1QS",
+  "vendorVatNumber": "GB 555 2468 13",
+  "customerName": "Riverton Borough Council",
+  "invoiceNumber": "AP-5521",
+  "purchaseOrderNumber": "PO-55201",
+  "invoiceDate": "2026-11-12",
+  "dueDate": "2026-12-12",
+  "currency": "GBP",
+  "subtotal": "1200.00",
+  "vatAmount": "240.00",
+  "total": "1440.00",
+  "lineItems": [
+    { "description": "Vinyl banner 3m x 1m, full colour", "quantity": "2", "unitPrice": "275.00", "vatRate": "20", "lineTotal": "550.00" },
+    { "description": "A3 posters, 170gsm silk", "quantity": "200", "unitPrice": "1.50", "vatRate": "20", "lineTotal": "300.00" },
+    { "description": "A5 leaflets, double sided", "quantity": "5000", "unitPrice": "0.06", "vatRate": "20", "lineTotal": "300.00" }
+  ],
+  "expectedStatus": "BLOCKED",
+  "expectedCheckCodes": ["LINE_ITEMS_MISMATCH"],
+  "notes": "The invoice itself is wrong: line items add up to 1,150.00 but the printed subtotal is 1,200.00 (VAT and total are consistent with the wrong subtotal). The AI should copy the printed values; the plain-code check must catch the 50.00 difference."
+}

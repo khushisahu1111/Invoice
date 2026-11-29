@@ -1,0 +1,24 @@
+{
+  "documentType": "INVOICE",
+  "multipleInvoices": false,
+  "vendorName": "Moss & Daughter Joinery",
+  "vendorAddress": "31 Tanyard Row, Riverton RV2 6HJ",
+  "vendorVatNumber": "GB 135 7924 68",
+  "customerName": "Riverton Borough Council",
+  "invoiceNumber": "MD-0217",
+  "purchaseOrderNumber": null,
+  "invoiceDate": "2026-11-18",
+  "dueDate": "2026-12-02",
+  "currency": "GBP",
+  "subtotal": "306.50",
+  "vatAmount": "61.30",
+  "total": "367.80",
+  "lineItems": [
+    { "description": "Repair fire door, library", "quantity": "1", "unitPrice": "175.00", "vatRate": "20", "lineTotal": "175.00" },
+    { "description": "Replace door closer", "quantity": "2", "unitPrice": "47.00", "vatRate": "20", "lineTotal": "94.00" },
+    { "description": "Materials (hinges, screws)", "quantity": "1", "unitPrice": "37.50", "vatRate": "20", "lineTotal": "37.50" }
+  ],
+  "expectedStatus": "REVIEW",
+  "expectedCheckCodes": ["LOW_CONFIDENCE"],
+  "notes": "Pre-printed pad filled in with a handwriting font (Segoe Print), blue ink. In line 1's total the '7' of 175.00 has its top bar clipped so it looks like '1' (reads like 1/5.00 or 115.00). The true value is 175.00 (the unit price 175.00 is drawn normally). If the AI reads 115.00, LINE_MATH and LINE_ITEMS_MISMATCH should fire and the status becomes BLOCKED, which is the safe outcome. Customer is written as 'Riverton Borough Council, Town Hall'."
+}

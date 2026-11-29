@@ -1,0 +1,15 @@
+﻿21:57:43 01_clean_digital.pdf           attempt 1: HTTP 200 in 5.8s  status=READY checks=
+21:57:44 confirm 01: HTTP 201 {"id":"6b0c52800ce190da3f2ffd1b","vendorName":"Northbridge Office Supplies Ltd","vendorKey":"northbridge office supplies","invoiceNumber":"INV-0042","invoiceNumberKey":"42","invoiceDate":"2026-11-16","total":"300.00","currency":"GBP","statusAtConfirm":"READY","checkCodes":[],"acknowledged":true,"overrideReason":null,"fileName":"01_clean_digital.pdf","confirmedAt":"2026-11-29T16:27:44.214580600Z"}
+21:57:54 02_scanned_skewed.png          attempt 1: HTTP 200 in 5.1s  status=READY checks=AI_NOTE
+21:58:05 03_phone_photo.png             attempt 1: HTTP 200 in 5.8s  status=READY checks=
+21:58:14 04_totals_wrong.pdf            attempt 1: HTTP 200 in 3.7s  status=BLOCKED checks=LINE_ITEMS_MISMATCH
+21:58:22 05_duplicate_renumbered.pdf    attempt 1: HTTP 200 in 3.5s  status=BLOCKED checks=DUPLICATE_EXACT
+21:59:24 06_multipage_many_lines.pdf    attempt 1: HTTP 200 in 57.1s  status=READY checks=
+21:59:36 07_handwritten.png             attempt 1: HTTP 200 in 6.2s  status=READY checks=AI_NOTE
+21:59:44 08_credit_note.pdf             attempt 1: HTTP 200 in 3.5s  status=BLOCKED checks=CREDIT_NOTE,OPTIONAL_MISSING
+21:59:52 09_not_an_invoice.pdf          attempt 1: HTTP 200 in 2.8s  status=BLOCKED checks=NOT_AN_INVOICE,MISSING_REQUIRED,MISSING_REQUIRED,NO_LINE_ITEMS,CURRENCY_ASSUMED,OPTIONAL_MISSING,OPTIONAL_MISSING,OPTIONAL_MISSING,AI_NOTE
+22:00:00 10_ambiguous_date.pdf          attempt 1: HTTP 200 in 3.1s  status=REVIEW checks=DATE_AMBIGUOUS,DATE_AMBIGUOUS
+--- re-run after AI_NOTE -> REVIEW ---
+22:05:50 02_scanned_skewed.png          HTTP 200 in 8.9s  status=REVIEW checks=REVIEW:AI_NOTE
+22:06:21 03_phone_photo.png             HTTP 200 in 25.5s  status=READY checks=
+22:06:29 07_handwritten.png             HTTP 200 in 3.5s  status=REVIEW checks=REVIEW:AI_NOTE
