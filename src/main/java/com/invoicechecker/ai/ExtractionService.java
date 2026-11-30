@@ -1,7 +1,10 @@
 package com.invoicechecker.ai;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 
@@ -9,9 +12,10 @@ import com.invoicechecker.model.DocumentType;
 import com.invoicechecker.model.Extraction;
 import com.invoicechecker.model.Field;
 import com.invoicechecker.model.LineItem;
+import com.invoicechecker.model.TaxLine;
 import com.invoicechecker.web.FileGuard.GuardedFile;
 
-/** Sends the file to the AI and cleans up the answer (BACKEND_SPEC §1.4). */
+/** Sends the file to the AI and cleans up the answer (BACKEND_SPEC §1.4, extended for the new fields). */
 @Service
 public class ExtractionService {
 
@@ -35,18 +39,34 @@ public class ExtractionService {
 			for (LineItem li : e.lineItems()) {
 				if (li != null) {
 					lines.add(new LineItem(str(li.description()), str(li.quantity()), str(li.unitPrice()),
-							str(li.vatRate()), str(li.lineTotal()), li.confidence(), false));
+							str(li.vatRate()), str(li.lineTotal()), li.confidence(), false, str(li.discount())));
 				}
 			}
 		}
-		List<String> notes = new ArrayList<>();
-		if (e.aiNotes() != null) {
-			for (String n : e.aiNotes()) {
-				String s = str(n);
-				if (s != null) {
-					notes.add(s);
+		List<TaxLine> taxes = new ArrayList<>();
+		if (e.taxLines() != null) {
+			for (TaxLine t : e.taxLines()) {
+				if (t != null && (str(t.amount()) != null || str(t.label()) != null)) {
+					taxes.add(new TaxLine(str(t.label()), str(t.rate()), str(t.taxableAmount()), str(t.amount())));
 				}
 			}
+		}
+		Set<String> numbers = new LinkedHashSet<>();
+		if (e.invoiceNumbersFound() != null) {
+			for (String n : e.invoiceNumbersFound()) {
+				String s = str(n);
+				if (s != null) {
+					numbers.add(s);
+				}
+			}
+		}
+		Field country = field(e.supplierCountry());
+		if (country.value() != null) {
+			country = new Field(country.value().toUpperCase(Locale.ROOT), country.confidence(), country.sourceText(), false);
+		}
+		Field currency = field(e.currency());
+		if (currency.value() != null) {
+			currency = new Field(currency.value().toUpperCase(Locale.ROOT), currency.confidence(), currency.sourceText(), false);
 		}
 		return new Extraction(
 				e.documentType() == null ? DocumentType.OTHER : e.documentType(),
@@ -55,10 +75,28 @@ public class ExtractionService {
 				field(e.customerName()),
 				field(e.invoiceNumber()), field(e.purchaseOrderNumber()),
 				field(e.invoiceDate()), field(e.dueDate()),
-				field(e.currency()),
+				currency,
 				field(e.subtotal()), field(e.vatAmount()), field(e.total()),
 				lines,
-				notes);
+				notes(e.aiNotes()),
+				country,
+				field(e.discount()), field(e.otherCharges()), field(e.roundingAdjustment()),
+				taxes,
+				e.pricesIncludeTax(),
+				new ArrayList<>(numbers));
+	}
+
+	private static List<String> notes(List<String> in) {
+		List<String> notes = new ArrayList<>();
+		if (in != null) {
+			for (String n : in) {
+				String s = str(n);
+				if (s != null) {
+					notes.add(s);
+				}
+			}
+		}
+		return notes;
 	}
 
 	private static Field field(Field f) {

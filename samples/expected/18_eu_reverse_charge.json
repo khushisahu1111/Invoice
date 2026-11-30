@@ -1,0 +1,55 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Kraanvogel Software B.V.",
+    "vendorAddress":  "Keizersgracht 221, 1016 DV Amsterdam, Netherlands",
+    "vendorVatNumber":  "NL859632147B01",
+    "customerName":  "Riverton Borough Council",
+    "invoiceNumber":  "2026-0457",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-11-09",
+    "dueDate":  "2026-12-09",
+    "currency":  "EUR",
+    "supplierCountry":  "NL",
+    "subtotal":  "6100.00",
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "0.00",
+    "total":  "6100.00",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "VAT",
+                         "rate":  "0",
+                         "taxableAmount":  null,
+                         "amount":  "0.00"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Annual licence, Fleet Planner Pro (1 year)",
+                          "quantity":  "1",
+                          "unitPrice":  "4800.00",
+                          "discount":  null,
+                          "vatRate":  "0",
+                          "lineTotal":  "4800.00"
+                      },
+                      {
+                          "description":  "Onboarding workshop (days)",
+                          "quantity":  "2",
+                          "unitPrice":  "650.00",
+                          "discount":  null,
+                          "vatRate":  "0",
+                          "lineTotal":  "1300.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "2026-0457"
+                            ],
+    "expectedStatus":  "REVIEW",
+    "expectedCheckCodes":  [
+                               "AI_NOTE"
+                           ],
+    "notes":  "Cross-border EU-to-UK services: 0% VAT with a reverse-charge note. The clerk must account for VAT themselves, so the AI noting it (REVIEW) is the desired outcome."
+}

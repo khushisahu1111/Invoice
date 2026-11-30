@@ -15,6 +15,7 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 import com.invoicechecker.config.AppProperties;
+import com.invoicechecker.model.Explanation;
 import com.invoicechecker.model.Extraction;
 
 import tools.jackson.core.JacksonException;
@@ -24,13 +25,14 @@ import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Plain REST call to Gemini generateContent. The API key goes in the x-goog-api-key header only.
- * Logs only model, mime type, byte size, HTTP status and duration, never invoice content.
+ * Plain REST calls to Gemini generateContent. The API key goes in the x-goog-api-key header only.
+ * Logs only model, purpose, mime type, byte size, HTTP status and duration, never invoice content.
  */
 @Component
 public class GeminiClient {
 
 	private static final Logger log = LoggerFactory.getLogger(GeminiClient.class);
+	private static final String NETWORK_ERROR = "could not reach the AI service";
 
 	private final RestClient restClient;
 	private final AppProperties.Gemini config;
@@ -46,17 +48,51 @@ public class GeminiClient {
 		this.config = props.gemini();
 	}
 
+	/** Reads an invoice file into an Extraction. */
 	public Extraction extract(String mimeType, byte[] bytes) {
+		Map<String, Object> filePart = Map.of("inline_data", Map.of(
+				"mime_type", mimeType,
+				"data", Base64.getEncoder().encodeToString(bytes)));
+		String text = generate("extract", List.of(Map.of("text", ExtractionPrompt.TEXT), filePart),
+				ExtractionSchema.SCHEMA, mimeType, bytes.length);
+		return parse(text, Extraction.class);
+	}
+
+	/** Writes the clerk-facing explanation from a text-only prompt (no file is sent). */
+	public Explanation explain(String prompt) {
+		String text = generate("explain", List.of(Map.of("text", prompt)), ExplanationSchema.SCHEMA, "text/plain",
+				prompt.length());
+		return parse(text, Explanation.class);
+	}
+
+	private String generate(String purpose, List<Map<String, Object>> parts, Map<String, Object> schema,
+			String mimeType, int size) {
 		String apiKey = config.apiKey();
 		if (apiKey == null || apiKey.isBlank()) {
 			throw new AiNotConfiguredException();
 		}
-		String requestJson = mapper.writeValueAsString(requestBody(mimeType, bytes));
+		Map<String, Object> body = Map.of(
+				"contents", List.of(Map.of("role", "user", "parts", parts)),
+				"generationConfig", Map.of(
+						"temperature", 0,
+						"responseMimeType", "application/json",
+						"responseSchema", schema));
+		String requestJson = mapper.writeValueAsString(body);
 
-		HttpResult result = post(apiKey, requestJson, mimeType, bytes.length);
+		HttpResult result;
+		try {
+			result = post(apiKey, requestJson, purpose, mimeType, size);
+		}
+		catch (AiException e) {
+			if (!NETWORK_ERROR.equals(e.getMessage())) {
+				throw e; // timeouts are not retried
+			}
+			sleep(2000); // a dropped connection is retried once, like a 500/503
+			result = post(apiKey, requestJson, purpose, mimeType, size);
+		}
 		if (result.status() == 500 || result.status() == 503) {
 			sleep(2000);
-			result = post(apiKey, requestJson, mimeType, bytes.length);
+			result = post(apiKey, requestJson, purpose, mimeType, size);
 		}
 
 		int code = result.status();
@@ -72,27 +108,13 @@ public class GeminiClient {
 		if (code < 200 || code >= 300) {
 			throw new AiException("HTTP " + code);
 		}
-		return parse(result.body());
-	}
-
-	private Map<String, Object> requestBody(String mimeType, byte[] bytes) {
-		Map<String, Object> filePart = Map.of("inline_data", Map.of(
-				"mime_type", mimeType,
-				"data", Base64.getEncoder().encodeToString(bytes)));
-		return Map.of(
-				"contents", List.of(Map.of(
-						"role", "user",
-						"parts", List.of(Map.of("text", ExtractionPrompt.TEXT), filePart))),
-				"generationConfig", Map.of(
-						"temperature", 0,
-						"responseMimeType", "application/json",
-						"responseSchema", ExtractionSchema.SCHEMA));
+		return answerText(result.body());
 	}
 
 	private record HttpResult(int status, String body) {
 	}
 
-	private HttpResult post(String apiKey, String requestJson, String mimeType, int size) {
+	private HttpResult post(String apiKey, String requestJson, String purpose, String mimeType, int size) {
 		long start = System.nanoTime();
 		try {
 			HttpResult r = restClient.post()
@@ -103,19 +125,19 @@ public class GeminiClient {
 					.exchange((request, response) -> new HttpResult(
 							response.getStatusCode().value(),
 							new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8)));
-			log.info("Gemini call: model={} mime={} bytes={} status={} durationMs={}",
-					config.model(), mimeType, size, r.status(), elapsedMs(start));
+			log.info("Gemini call: purpose={} model={} mime={} bytes={} status={} durationMs={}",
+					purpose, config.model(), mimeType, size, r.status(), elapsedMs(start));
 			return r;
 		}
 		catch (ResourceAccessException e) {
 			boolean timeout = isTimeout(e);
-			log.warn("Gemini call failed: model={} mime={} bytes={} {} durationMs={}",
-					config.model(), mimeType, size, timeout ? "timeout" : "network error", elapsedMs(start));
-			throw new AiException(timeout ? "timed out" : "could not reach the AI service");
+			log.warn("Gemini call failed: purpose={} model={} mime={} bytes={} {} durationMs={}",
+					purpose, config.model(), mimeType, size, timeout ? "timeout" : "network error", elapsedMs(start));
+			throw new AiException(timeout ? "timed out" : NETWORK_ERROR);
 		}
 	}
 
-	private Extraction parse(String body) {
+	private String answerText(String body) {
 		JsonNode root;
 		try {
 			root = mapper.readTree(body);
@@ -141,8 +163,12 @@ public class GeminiClient {
 		if (text.isEmpty()) {
 			throw new AiException("no answer was returned");
 		}
+		return text.toString();
+	}
+
+	private <T> T parse(String text, Class<T> type) {
 		try {
-			return mapper.readValue(text.toString(), Extraction.class);
+			return mapper.readValue(text, type);
 		}
 		catch (JacksonException e) {
 			throw new AiException("the answer was not valid JSON");

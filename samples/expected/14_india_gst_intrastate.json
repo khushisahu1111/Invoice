@@ -1,0 +1,69 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Shree Ganesh Office Solutions Pvt Ltd",
+    "vendorAddress":  "No. 48, 2nd Cross, Jayanagar 4th Block, Bengaluru, Karnataka 560011",
+    "vendorVatNumber":  "29AAKCR4521M1ZW",
+    "customerName":  "Nexora Technologies Pvt Ltd",
+    "invoiceNumber":  "SGOS/2026-27/0418",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-11-14",
+    "dueDate":  "2026-12-14",
+    "currency":  "INR",
+    "supplierCountry":  "IN",
+    "subtotal":  "101158.00",
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  "-0.44",
+    "vatAmount":  "18208.44",
+    "total":  "119366.00",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "CGST",
+                         "rate":  "9",
+                         "taxableAmount":  null,
+                         "amount":  "9104.22"
+                     },
+                     {
+                         "label":  "SGST",
+                         "rate":  "9",
+                         "taxableAmount":  null,
+                         "amount":  "9104.22"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Ergonomic office chair",
+                          "quantity":  "8",
+                          "unitPrice":  "6450.00",
+                          "discount":  null,
+                          "vatRate":  "18",
+                          "lineTotal":  "51600.00"
+                      },
+                      {
+                          "description":  "Laser printer, mono",
+                          "quantity":  "2",
+                          "unitPrice":  "18999.00",
+                          "discount":  null,
+                          "vatRate":  "18",
+                          "lineTotal":  "37998.00"
+                      },
+                      {
+                          "description":  "A4 copier paper, 500 sheets",
+                          "quantity":  "40",
+                          "unitPrice":  "289.00",
+                          "discount":  null,
+                          "vatRate":  "18",
+                          "lineTotal":  "11560.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "SGOS/2026-27/0418"
+                            ],
+    "expectedStatus":  "READY",
+    "expectedCheckCodes":  [
+                               "TOTALS_RECONCILED"
+                           ],
+    "notes":  "Intra-state Indian GST invoice: CGST 9% + SGST 9%, HSN codes, lakh grouping, dd-mm-yyyy dates, round off, amount in words. Fictional checksum-valid GSTIN."
+}

@@ -1,0 +1,63 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Redbank Office Interiors Ltd",
+    "vendorAddress":  "Unit 9, Redbank Business Park, Holmford HF4 7DS",
+    "vendorVatNumber":  "GB 556 1937 42",
+    "customerName":  "Riverton Borough Council",
+    "invoiceNumber":  "RB-30577",
+    "purchaseOrderNumber":  "PO-55311",
+    "invoiceDate":  "2026-11-09",
+    "dueDate":  "2026-12-09",
+    "currency":  "GBP",
+    "supplierCountry":  "GB",
+    "subtotal":  "1778.00",
+    "discount":  null,
+    "otherCharges":  "45.00",
+    "roundingAdjustment":  null,
+    "vatAmount":  "364.60",
+    "total":  "2187.60",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "VAT",
+                         "rate":  "20",
+                         "taxableAmount":  null,
+                         "amount":  "364.60"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Task chair, mesh back",
+                          "quantity":  "6",
+                          "unitPrice":  "145.00",
+                          "discount":  "10%",
+                          "vatRate":  "20",
+                          "lineTotal":  "783.00"
+                      },
+                      {
+                          "description":  "Height-adjustable desk",
+                          "quantity":  "2",
+                          "unitPrice":  "420.00",
+                          "discount":  "40.00",
+                          "vatRate":  "20",
+                          "lineTotal":  "800.00"
+                      },
+                      {
+                          "description":  "LED desk lamp",
+                          "quantity":  "6",
+                          "unitPrice":  "32.50",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "195.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "RB-30577"
+                            ],
+    "expectedStatus":  "READY",
+    "expectedCheckCodes":  [
+                               "TOTALS_RECONCILED"
+                           ],
+    "notes":  "Line discounts (10% on chairs, 40.00 off desks) and a delivery charge outside the line items, VAT on goods + delivery."
+}

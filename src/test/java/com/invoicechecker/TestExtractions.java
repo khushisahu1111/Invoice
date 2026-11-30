@@ -8,10 +8,11 @@ import com.invoicechecker.model.DocumentType;
 import com.invoicechecker.model.Extraction;
 import com.invoicechecker.model.Field;
 import com.invoicechecker.model.LineItem;
+import com.invoicechecker.model.TaxLine;
 
 /**
  * Builds a clean, valid invoice extraction (sample 01: Northbridge, INV-0042, £250 + £50 VAT = £300,
- * dated 16 Nov 2026) with with... methods for changing one thing at a time.
+ * dated 16 Nov 2026, UK) with with... methods for changing one thing at a time.
  * Usage: {@code TestExtractions.clean().withTotal("125.00").build()}
  */
 public final class TestExtractions {
@@ -35,6 +36,13 @@ public final class TestExtractions {
 			line("Laser toner cartridge, black (XL)", "1", "45.00", "45.00"),
 			line("Ballpoint pens, blue, pack of 50", "4", "5.00", "20.00")));
 	private List<String> aiNotes = new ArrayList<>();
+	private Field supplierCountry = Field.missing();
+	private Field discount = Field.missing();
+	private Field otherCharges = Field.missing();
+	private Field roundingAdjustment = Field.missing();
+	private List<TaxLine> taxLines = new ArrayList<>();
+	private Boolean pricesIncludeTax = null;
+	private List<String> invoiceNumbersFound = new ArrayList<>(List.of("INV-0042"));
 
 	private TestExtractions() {
 	}
@@ -52,9 +60,19 @@ public final class TestExtractions {
 		return new Field(value, confidence, sourceText, edited);
 	}
 
-	/** A HIGH-confidence 20% VAT line. */
+	/** A HIGH-confidence 20% VAT line without a line discount. */
 	public static LineItem line(String description, String qty, String unitPrice, String lineTotal) {
-		return new LineItem(description, qty, unitPrice, "20", lineTotal, Confidence.HIGH, false);
+		return new LineItem(description, qty, unitPrice, "20", lineTotal, Confidence.HIGH, false, null);
+	}
+
+	/** A HIGH-confidence line with its own tax rate and an optional discount ("5.00" or "10%"). */
+	public static LineItem line(String description, String qty, String unitPrice, String rate, String discount,
+			String lineTotal) {
+		return new LineItem(description, qty, unitPrice, rate, lineTotal, Confidence.HIGH, false, discount);
+	}
+
+	public static TaxLine tax(String label, String rate, String taxable, String amount) {
+		return new TaxLine(label, rate, taxable, amount);
 	}
 
 	public TestExtractions withDocumentType(DocumentType v) { documentType = v; return this; }
@@ -70,10 +88,19 @@ public final class TestExtractions {
 	public TestExtractions withTotal(Field v) { total = v; return this; }
 	public TestExtractions withLineItems(List<LineItem> v) { lineItems = new ArrayList<>(v); return this; }
 	public TestExtractions withAiNotes(List<String> v) { aiNotes = new ArrayList<>(v); return this; }
+	public TestExtractions withSupplierCountry(String v) { supplierCountry = v == null ? Field.missing() : high(v); return this; }
+	public TestExtractions withDiscount(String v) { discount = v == null ? Field.missing() : high(v); return this; }
+	public TestExtractions withOtherCharges(String v) { otherCharges = v == null ? Field.missing() : high(v); return this; }
+	public TestExtractions withRounding(String v) { roundingAdjustment = v == null ? Field.missing() : high(v); return this; }
+	public TestExtractions withTaxLines(List<TaxLine> v) { taxLines = new ArrayList<>(v); return this; }
+	public TestExtractions withPricesIncludeTax(Boolean v) { pricesIncludeTax = v; return this; }
+	public TestExtractions withInvoiceNumbersFound(List<String> v) { invoiceNumbersFound = new ArrayList<>(v); return this; }
 
 	// Value-only shortcuts (HIGH confidence, source text = value)
 	public TestExtractions withInvoiceDate(String v) { return withInvoiceDate(high(v)); }
 	public TestExtractions withDueDate(String v) { return withDueDate(high(v)); }
+	public TestExtractions withCurrency(String v) { return withCurrency(v == null ? Field.missing() : high(v)); }
+	public TestExtractions withVendorVatNumber(String v) { return withVendorVatNumber(v == null ? Field.missing() : high(v)); }
 	public TestExtractions withSubtotal(String v) { return withSubtotal(high(v)); }
 	public TestExtractions withVatAmount(String v) { return withVatAmount(high(v)); }
 	public TestExtractions withTotal(String v) { return withTotal(high(v)); }
@@ -98,6 +125,9 @@ public final class TestExtractions {
 			case "subtotal" -> subtotal = f;
 			case "vatAmount" -> vatAmount = f;
 			case "total" -> total = f;
+			case "discount" -> discount = f;
+			case "otherCharges" -> otherCharges = f;
+			case "roundingAdjustment" -> roundingAdjustment = f;
 			default -> throw new IllegalArgumentException("Unknown field " + name);
 		}
 		return this;
@@ -106,6 +136,8 @@ public final class TestExtractions {
 	public Extraction build() {
 		return new Extraction(documentType, multipleInvoices, vendorName, vendorAddress, vendorVatNumber,
 				customerName, invoiceNumber, purchaseOrderNumber, invoiceDate, dueDate, currency,
-				subtotal, vatAmount, total, List.copyOf(lineItems), List.copyOf(aiNotes));
+				subtotal, vatAmount, total, List.copyOf(lineItems), List.copyOf(aiNotes),
+				supplierCountry, discount, otherCharges, roundingAdjustment, List.copyOf(taxLines), pricesIncludeTax,
+				List.copyOf(invoiceNumbersFound));
 	}
 }

@@ -9,14 +9,17 @@
   var MAX_BYTES = 10 * 1024 * 1024;
   var ALLOWED_EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "webp"];
   var NON_OVERRIDABLE = ["NOT_AN_INVOICE", "MULTIPLE_INVOICES", "MISSING_REQUIRED", "UNREADABLE_AMOUNT", "UNREADABLE_DATE"];
+  var DUPLICATE_CODES = ["DUPLICATE_EXACT", "DUPLICATE_LIKELY", "POSSIBLE_DUPLICATE", "PREVIOUSLY_DISAPPROVED"];
   var NETWORK_ERROR = "Could not reach the server. Check your connection and try again.";
   var MIN_REASON = 10;
   var STAMP_MS = 1600;
+  var SVG_NS = "http://www.w3.org/2000/svg";
 
   var FIELD_ROWS = [
-    ["vendorName", "Vendor"],
-    ["vendorVatNumber", "Vendor VAT number"],
-    ["vendorAddress", "Vendor address"],
+    ["vendorName", "Supplier"],
+    ["vendorVatNumber", "Supplier tax ID"],
+    ["vendorAddress", "Supplier address"],
+    ["supplierCountry", "Supplier country"],
     ["customerName", "Customer"],
     ["invoiceNumber", "Invoice number"],
     ["purchaseOrderNumber", "PO number"],
@@ -24,7 +27,10 @@
     ["dueDate", "Due date"],
     ["currency", "Currency"],
     ["subtotal", "Subtotal"],
-    ["vatAmount", "VAT"],
+    ["discount", "Discount"],
+    ["otherCharges", "Other charges"],
+    ["vatAmount", "Tax total"],
+    ["roundingAdjustment", "Rounding"],
     ["total", "Total"]
   ];
   var DATE_FIELDS = ["invoiceDate", "dueDate"];
@@ -32,7 +38,8 @@
     ["description", "description"],
     ["quantity", "quantity"],
     ["unitPrice", "unit price"],
-    ["vatRate", "VAT %"],
+    ["discount", "discount"],
+    ["vatRate", "tax rate"],
     ["lineTotal", "line total"]
   ];
   var SEVERITY = {
@@ -41,10 +48,11 @@
     INFO: { icon: "ℹ", cls: "sev-info", label: "Information: " }
   };
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var regionNames = (window.Intl && Intl.DisplayNames) ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 
   var state = {
-    file: null, fileName: null, previewUrl: null,
-    result: null, extraction: null, stale: false, busy: false, disapproving: false
+    file: null, fileName: null, previewUrl: null, reading: false,
+    result: null, extraction: null, stale: false, busy: false, disapproving: false, explainToken: 0
   };
 
   // ---------------------------------------------------------------- helpers
@@ -72,31 +80,68 @@
     return node;
   }
 
+  function svg(tag, attrs) {
+    var node = document.createElementNS(SVG_NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    return node;
+  }
+
   function clear(node) {
     while (node.firstChild) { node.removeChild(node.firstChild); }
   }
 
-  /** Money string → integer pence, or null. Same leniency as the server: £, GBP, commas, spaces, (12.00). */
-  function toPence(str) {
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  /** Money string → number (keeps decimals), or null. Same leniency as the server for symbols and separators. */
+  function toNumber(str) {
     if (str === null || str === undefined) { return null; }
-    var s = String(str).replace(/£/g, "").replace(/GBP/g, "").replace(/,/g, "").replace(/\s+/g, "");
+    var s = String(str).replace(/[£€$¥₹]/g, "").replace(/\b[A-Z]{3}\b/g, "").replace(/\s+/g, "");
+    if (/^\(?-?(\d{1,3}(\.\d{3})+,\d+|\d{1,3}(\.\d{3}){2,}|\d+,\d{1,2})\)?$/.test(s)) { s = s.replace(/\./g, "").replace(",", "."); }
+    s = s.replace(/,/g, "");
     if (/^\(.+\)$/.test(s)) { s = "-" + s.slice(1, -1); }
     if (!/^-?\d+(\.\d+)?$/.test(s)) { return null; }
-    return Math.round(parseFloat(s) * 100);
+    return parseFloat(s);
   }
 
-  function penceToMoney(p) {
-    var abs = Math.abs(p) / 100;
-    var text = abs.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return (p < 0 ? "-£" : "£") + text;
+  /** Money string → integer cents (for exact sums), or null. */
+  function toCents(str) {
+    var n = toNumber(str);
+    return n === null ? null : Math.round(n * 100);
   }
 
-  /** "1234.5" → "£1,234.50"; unreadable values are shown as they are; null → "–". */
-  function formatMoney(str) {
+  function currencyCode() {
+    var c = state.extraction && state.extraction.currency && state.extraction.currency.value;
+    return c && /^[A-Za-z]{3}$/.test(c) ? c.toUpperCase() : null;
+  }
+
+  /** Amount in the invoice's currency, formatted by the browser: £1,234.50, ₹1,23,456.00, ¥86,976, €75.00. */
+  function money(amount, currency) {
+    if (amount === null || amount === undefined || isNaN(amount)) { return "–"; }
+    var decimals = (String(amount).split(".")[1] || "").length;
+    try {
+      if (currency) {
+        var fmt = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-GB", { style: "currency", currency: currency });
+        var usual = fmt.resolvedOptions().maximumFractionDigits;
+        if (decimals > usual) {
+          fmt = new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-GB",
+            { style: "currency", currency: currency, maximumFractionDigits: Math.min(decimals, 4) });
+        }
+        return fmt.format(amount);
+      }
+    } catch (e) { /* unknown currency code: fall through */ }
+    var plain = amount.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: Math.max(2, Math.min(decimals, 4)) });
+    return currency ? currency + " " + plain : plain;
+  }
+
+  function formatMoney(str, currency) {
     if (str === null || str === undefined || str === "") { return "–"; }
-    var p = toPence(str);
-    return p === null ? String(str) : penceToMoney(p);
+    var n = toNumber(str);
+    return n === null ? String(str) : money(n, currency === undefined ? currencyCode() : currency);
   }
+
+  function centsToMoney(c) { return c === null ? "–" : money(c / 100, currencyCode()); }
 
   /** "2026-11-16" → "16 Nov 2026"; anything else is shown as it is. */
   function formatDate(iso) {
@@ -124,12 +169,13 @@
     return m ? "line-" + m[1] + "-" + m[2] : "field-" + name;
   }
 
-  function prefersReducedMotion() {
-    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }
-
   function sizeText(bytes) {
     return bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
+  }
+
+  function countryName(code) {
+    if (!code || !/^[A-Za-z]{2}$/.test(code) || !regionNames) { return null; }
+    try { return regionNames.of(code.toUpperCase()); } catch (e) { return null; }
   }
 
   // ---------------------------------------------------------------- API
@@ -168,6 +214,9 @@
       var q = fileName ? "?fileName=" + encodeURIComponent(fileName) : "";
       return request("POST", "/api/invoices/validate" + q, extraction);
     },
+    explain: function (extraction, fileName) {
+      return request("POST", "/api/invoices/explain", { extraction: extraction, fileName: fileName });
+    },
     confirm: function (body) { return request("POST", "/api/invoices/confirm", body); },
     disapprove: function (body) { return request("POST", "/api/invoices/disapprove", body); },
     history: function () { return request("GET", "/api/invoices"); }
@@ -191,11 +240,46 @@
   function setBusy(busy) {
     state.busy = busy;
     $("loading").hidden = !(busy && state.reading);
+    $("scanner").hidden = !(busy && state.reading && state.previewUrl);
     $("read-btn").disabled = busy || !state.file;
     $("file-input").disabled = busy;
     $("recheck-btn").disabled = busy;
     $("download-btn").disabled = busy;
     updateDecisionControls();
+  }
+
+  // ---------------------------------------------------------------- pipeline
+
+  function step(name, status, note) {
+    var li = document.querySelector('#pipeline li[data-step="' + name + '"]');
+    if (!li) { return; }
+    li.className = status || "";
+    li.querySelector(".step-note").textContent = note || "";
+  }
+
+  function resetPipeline() {
+    ["upload", "read", "checks", "duplicates", "decision"].forEach(function (s) { step(s, "", ""); });
+  }
+
+  /** After a result: the checks and duplicate steps show what was actually found. */
+  function finishPipeline(result) {
+    var checks = result.checks || [];
+    var problems = checks.filter(function (c) { return c.severity !== "INFO" && DUPLICATE_CODES.indexOf(c.code) < 0; });
+    var blocking = problems.some(function (c) { return c.severity === "BLOCK"; });
+    var dupes = checks.filter(function (c) { return DUPLICATE_CODES.indexOf(c.code) >= 0; });
+    var dupBlock = dupes.some(function (c) { return c.severity === "BLOCK"; });
+    var delay = prefersReducedMotion() ? 0 : 260;
+    step("upload", "done", "");
+    step("read", "done", "");
+    setTimeout(function () {
+      step("checks", problems.length === 0 ? "done" : blocking ? "fail" : "warn",
+        problems.length === 0 ? "all passed" : plural(problems.length, "problem", "problems") + " found");
+    }, delay);
+    setTimeout(function () {
+      step("duplicates", dupes.length === 0 ? "done" : dupBlock ? "fail" : "warn",
+        dupes.length === 0 ? "none found" : plural(dupes.length, "match", "matches"));
+    }, delay * 2);
+    setTimeout(function () { step("decision", "active", "waiting for you"); }, delay * 3);
   }
 
   // ---------------------------------------------------------------- upload + preview
@@ -223,6 +307,7 @@
     $("read-btn").disabled = state.busy;
     showPreview(file, ext);
     resetResult();
+    resetPipeline();
   }
 
   function rejectFile(message) {
@@ -237,22 +322,35 @@
     if (state.previewUrl) { URL.revokeObjectURL(state.previewUrl); }
     state.previewUrl = URL.createObjectURL(file);
     var area = $("preview-area");
+    var scanner = $("scanner");
     clear(area);
     if (ext === "pdf") {
       area.appendChild(el("iframe", { src: state.previewUrl, title: "Preview of " + file.name }));
     } else {
       area.appendChild(el("img", { src: state.previewUrl, alt: "Preview of " + file.name }));
     }
+    area.appendChild(scanner);
   }
 
   function readInvoice() {
     if (!state.file || state.busy) { return; }
     clearError();
     state.reading = true;
+    resetPipeline();
+    step("upload", "done", sizeText(state.file.size));
+    step("read", "active", "");
     setBusy(true);
+    // Bring the document and its scanner into view (the hero fills the top of the screen).
+    var docCard = document.querySelector(".doc-card");
+    if (docCard && docCard.getBoundingClientRect().top > 40) {
+      docCard.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    }
     api.extract(state.file)
-      .then(renderResult)
-      .catch(function (err) { showError(err.error || NETWORK_ERROR); })
+      .then(function (result) { renderResult(result); finishPipeline(result); })
+      .catch(function (err) {
+        step("read", "fail", "failed");
+        showError(err.error || NETWORK_ERROR);
+      })
       .then(function () { state.reading = false; setBusy(false); });
   }
 
@@ -263,6 +361,7 @@
     state.extraction = null;
     state.stale = false;
     state.disapproving = false;
+    state.explainToken++;
     clear($("status-banner"));
     $("status-banner").className = "banner";
     $("stamp").hidden = true;
@@ -286,9 +385,11 @@
     renderChecks(result.checks || []);
     renderDuplicates(result.duplicates || []);
     renderFields();
+    renderTaxLines();
     renderLineItems();
     renderTotals();
     renderActions();
+    loadExplanation();
   }
 
   function countBy(checks, sev) { return checks.filter(function (c) { return c.severity === sev; }).length; }
@@ -297,26 +398,36 @@
     var banner = $("status-banner");
     clear(banner);
     var checks = result.checks || [];
-    var icon, title, subtitle, cls;
+    var title, subtitle, cls, markPath;
     if (result.status === "READY") {
-      cls = "banner-ready"; icon = "✔"; title = "Ready to approve";
+      cls = "banner-ready"; title = "Ready to approve"; markPath = "M22 36l9 9 18-19";
       subtitle = "All checks passed. Glance over it, then approve or disapprove.";
     } else if (result.status === "REVIEW") {
-      cls = "banner-review"; icon = "⚠"; title = "Needs review";
+      cls = "banner-review"; title = "Needs review"; markPath = "M35 20v18M35 47v1";
       subtitle = plural(countBy(checks, "REVIEW"), "item needs", "items need") + " a human look before you decide.";
     } else {
-      cls = "banner-blocked"; icon = "✖"; title = "Blocked, do not pay";
+      cls = "banner-blocked"; title = "Blocked, do not pay"; markPath = "M25 25l20 20M45 25L25 45";
       subtitle = plural(countBy(checks, "BLOCK"), "problem", "problems") + " must be fixed or overridden.";
     }
     var meta = state.fileName ? "Read from " + state.fileName : null;
     if (meta && typeof result.processingMs === "number") {
       meta += " in " + (result.processingMs / 1000).toFixed(1) + " s";
     }
+    var country = countryName(result.extraction && result.extraction.supplierCountry && result.extraction.supplierCountry.value);
+    var cur = result.extraction && result.extraction.currency && result.extraction.currency.value;
+    if (meta && (country || cur)) { meta += ". " + [country, cur].filter(Boolean).join(", "); }
+
+    var seal = svg("svg", { "class": "seal", viewBox: "0 0 70 70", "aria-hidden": "true", focusable: "false" });
+    seal.appendChild(svg("circle", { "class": "ring", cx: "35", cy: "35", r: "31", stroke: "currentColor" }));
+    seal.appendChild(svg("path", { "class": "mark", d: markPath, stroke: "currentColor" }));
+
     banner.className = "banner " + cls;
-    banner.appendChild(el("span", { class: "banner-icon", "aria-hidden": "true", text: icon }));
-    banner.appendChild(el("p", { class: "banner-title", text: title }));
-    banner.appendChild(el("p", { class: "banner-subtitle", text: subtitle }));
-    if (meta) { banner.appendChild(el("p", { class: "banner-meta", text: meta })); }
+    var inner = el("div", { class: "banner-inner" },
+      seal,
+      el("p", { class: "banner-title", text: title }),
+      el("p", { class: "banner-subtitle", text: subtitle }),
+      meta ? el("p", { class: "banner-meta", text: meta }) : null);
+    banner.appendChild(inner);
   }
 
   function renderChecks(checks) {
@@ -325,17 +436,17 @@
     clear(list);
     clear(counts);
     var b = countBy(checks, "BLOCK"), r = countBy(checks, "REVIEW"), n = countBy(checks, "INFO");
-    if (b) { counts.appendChild(el("span", { class: "count count-block", text: plural(b, "blocking", "blocking") })); }
+    if (b) { counts.appendChild(el("span", { class: "count count-block", text: b + " blocking" })); }
     if (r) { counts.appendChild(el("span", { class: "count count-review", text: r + " to review" })); }
     if (n) { counts.appendChild(el("span", { class: "count count-info", text: plural(n, "note", "notes") })); }
     if (checks.length === 0) {
       counts.appendChild(el("span", { class: "count count-none", text: "All clear" }));
-      list.appendChild(el("li", { class: "no-problems", text: "No problems found." }));
+      list.appendChild(el("li", { class: "no-problems", text: "No problems found. The arithmetic, tax, dates and duplicate checks all passed." }));
       return;
     }
     checks.forEach(function (c) {
       var sev = SEVERITY[c.severity] || SEVERITY.INFO;
-      var hasField = c.fields && c.fields.length > 0;
+      var hasField = !!(c.fields && c.fields.length > 0);
       var item = hasField
         ? el("button", { type: "button", class: "check " + sev.cls, onclick: function () { focusField(c.fields[0]); } })
         : el("div", { class: "check " + sev.cls });
@@ -364,7 +475,7 @@
         el("td", { text: d.vendorName || "–" }),
         el("td", { text: d.invoiceNumber || "–" }),
         el("td", { text: formatDate(d.invoiceDate) }),
-        el("td", { text: formatMoney(d.total) }),
+        el("td", { class: "num", text: formatMoney(d.total) }),
         el("td", { text: formatDateTime(d.confirmedAt) }),
         el("td", { text: d.matchType || "–" })));
     });
@@ -373,7 +484,7 @@
       el("div", { class: "table-scroll" },
         el("table", { class: "data-table" },
           el("thead", null, el("tr", null,
-            el("th", { scope: "col", text: "Vendor" }),
+            el("th", { scope: "col", text: "Supplier" }),
             el("th", { scope: "col", text: "Invoice no." }),
             el("th", { scope: "col", text: "Date" }),
             el("th", { scope: "col", text: "Total" }),
@@ -424,21 +535,41 @@
     FIELD_ROWS.forEach(function (row) {
       var name = row[0], label = row[1];
       var f = ensureField(name);
+      var optional = ["discount", "otherCharges", "roundingAdjustment"].indexOf(name) >= 0;
+      if (optional && (f.value === null || f.value === undefined) && !hl[name]) { return; } // only shown when printed
       var inputId = fieldInputId(name);
       var badgeCell = el("td", null, confidenceBadge(f.confidence, f.edited));
       var input = el("input", {
         type: "text",
         id: inputId,
         value: f.value === null || f.value === undefined ? "" : String(f.value),
-        placeholder: DATE_FIELDS.indexOf(name) >= 0 ? "yyyy-mm-dd" : "not found",
+        placeholder: DATE_FIELDS.indexOf(name) >= 0 ? "yyyy-mm-dd" : name === "supplierCountry" ? "e.g. GB, IN, US" : "not found",
         autocomplete: "off",
         oninput: function (ev) { onFieldEdit({ kind: "field", name: name }, ev.target.value, badgeCell); }
       });
+      var valueCell = el("td", null, input);
+      if (name === "supplierCountry" && countryName(f.value)) {
+        valueCell.appendChild(el("span", { class: "country-name", text: countryName(f.value) }));
+      }
       tbody.appendChild(el("tr", { class: hl[name] ? "hl-" + hl[name] : null, "data-field": name },
         el("th", { scope: "row" }, el("label", { for: inputId, text: label }), rowFlag(hl[name])),
-        el("td", null, input),
+        valueCell,
         badgeCell,
         el("td", null, el("span", { class: "source", text: f.sourceText ? f.sourceText : "–" }))));
+    });
+  }
+
+  function renderTaxLines() {
+    var tbody = $("tax-body");
+    clear(tbody);
+    var lines = state.extraction.taxLines || [];
+    $("tax-block").hidden = lines.length === 0;
+    lines.forEach(function (t) {
+      tbody.appendChild(el("tr", null,
+        el("td", { text: t.label || "Tax" }),
+        el("td", { class: "num", text: t.rate ? String(t.rate).replace(/%$/, "") + "%" : "–" }),
+        el("td", { class: "num", text: formatMoney(t.taxableAmount) }),
+        el("td", { class: "num", text: formatMoney(t.amount) })));
     });
   }
 
@@ -450,7 +581,7 @@
     $("lines-count").textContent = lines.length ? plural(lines.length, "line", "lines") + " read" : "";
     var hl = highlightMap();
     if (lines.length === 0) {
-      tbody.appendChild(el("tr", null, el("td", { colspan: "7", class: "muted", text: "No line items were found." })));
+      tbody.appendChild(el("tr", null, el("td", { colspan: "8", class: "muted", text: "No line items were found." })));
       return;
     }
     lines.forEach(function (item, i) {
@@ -466,8 +597,12 @@
           id: "line-" + i + "-" + key,
           "aria-label": "Line " + (i + 1) + " " + col[1],
           value: v === null || v === undefined ? "" : String(v),
+          title: key === "description" && v ? String(v) : null,
           autocomplete: "off",
-          oninput: function (ev) { onFieldEdit({ kind: "line", index: i, key: key }, ev.target.value, badgeCell); }
+          oninput: function (ev) {
+            if (key === "description") { ev.target.title = ev.target.value; }
+            onFieldEdit({ kind: "line", index: i, key: key }, ev.target.value, badgeCell);
+          }
         })));
       });
       tr.appendChild(badgeCell);
@@ -497,49 +632,111 @@
     updateDecisionControls();
   }
 
+  /** A small ledger worked out in the browser (display only; the server's checks are the authority). */
   function renderTotals() {
     var box = $("totals");
     clear(box);
     var e = state.extraction;
     var lines = e.lineItems || [];
-    var linePence = lines.map(function (li) { return toPence(li.lineTotal); });
-    var linesSum = lines.length > 0 && linePence.every(function (p) { return p !== null; })
-      ? linePence.reduce(function (a, b) { return a + b; }, 0) : null;
-    var sub = toPence(e.subtotal && e.subtotal.value);
-    var vat = toPence(e.vatAmount && e.vatAmount.value);
-    var total = toPence(e.total && e.total.value);
-    var subPlusVat = sub !== null && vat !== null ? sub + vat : null;
-    var show = function (p) { return p === null ? "–" : penceToMoney(p); };
+    var cents = lines.map(function (li) { return toCents(li.lineTotal); });
+    var linesSum = lines.length > 0 && cents.every(function (c) { return c !== null; })
+      ? cents.reduce(function (a, b) { return a + b; }, 0) : null;
+    var v = function (f) { return toCents(e[f] && e[f].value); };
+    var sub = v("subtotal"), disc = v("discount"), charges = v("otherCharges"), tax = v("vatAmount"),
+      round = v("roundingAdjustment"), total = v("total");
+    var incl = e.pricesIncludeTax === true;
+    var base = sub !== null ? sub : linesSum;
+    var expected = base === null ? null
+      : base - (disc || 0) + (charges || 0) + (incl ? 0 : (tax || 0)) + (round || 0);
+
+    var rows = [["Line items add up to", linesSum, ""], ["Subtotal", sub, ""]];
+    if (disc !== null) { rows.push(["− Discount", disc, ""]); }
+    if (charges !== null) { rows.push(["+ Other charges", charges, ""]); }
+    rows.push([incl ? "Tax (already in the prices)" : "+ Tax", tax, ""]);
+    if (round !== null) { rows.push(["+ Rounding", round, ""]); }
+    rows.push(["= Expected total", expected, "sum"]);
+    rows.push(["Total on the invoice", total, "grand"]);
 
     var dl = el("dl", { class: "ledger" });
-    [["Line items add up to", linesSum, ""], ["Subtotal", sub, ""], ["VAT", vat, ""],
-     ["Subtotal + VAT", subPlusVat, "sum"], ["Total on the invoice", total, ""]]
-      .forEach(function (row) {
-        dl.appendChild(el("dt", { class: row[2] || null, text: row[0] }));
-        dl.appendChild(el("dd", { class: row[2] || null, text: show(row[1]) }));
-      });
+    rows.forEach(function (row) {
+      dl.appendChild(el("dt", { class: row[2] || null, text: row[0] }));
+      dl.appendChild(el("dd", { class: row[2] || null, text: centsToMoney(row[1]) }));
+    });
     box.appendChild(dl);
 
+    var linesTargets = [];
+    if (linesSum !== null) {
+      [0, disc || 0].forEach(function (d) { [0, charges || 0].forEach(function (c) { linesTargets.push(linesSum - d + c); }); });
+    }
     var results = el("ul", { class: "totals-results" });
-    results.appendChild(totalsMark("Line items match the subtotal", linesSum, sub));
-    results.appendChild(totalsMark("Subtotal + VAT matches the total", subPlusVat, total));
+    results.appendChild(totalsMark("Line items match the subtotal", linesSum === null || sub === null ? null :
+      linesTargets.some(function (t) { return Math.abs(t - sub) <= 2 || (incl && tax !== null && Math.abs(t - sub - tax) <= 2); }),
+      linesSum !== null && sub !== null ? Math.abs(linesSum - sub) : 0));
+    results.appendChild(totalsMark("The parts add up to the total", expected === null || total === null ? null :
+      Math.abs(expected - total) <= 2, expected !== null && total !== null ? Math.abs(expected - total) : 0));
     box.appendChild(results);
   }
 
-  function totalsMark(label, a, b) {
-    if (a === null || b === null) {
+  function totalsMark(label, ok, diff) {
+    if (ok === null) {
       return el("li", null, el("span", { class: "mark", "aria-hidden": "true", text: "–" }), label + ": can’t compare, a value is missing");
     }
-    var ok = Math.abs(a - b) <= 2; // same 2p tolerance as the server
     return el("li", { class: ok ? "ok" : "bad" },
       el("span", { class: "mark", "aria-hidden": "true", text: ok ? "✓" : "✖" }),
-      label + (ok ? "" : " (off by " + penceToMoney(Math.abs(a - b)) + ")"));
+      label + (ok ? "" : " (off by " + centsToMoney(diff) + ")"));
   }
 
   function hasNonOverridable() {
     return ((state.result && state.result.checks) || []).some(function (c) {
       return c.severity === "BLOCK" && NON_OVERRIDABLE.indexOf(c.code) >= 0;
     });
+  }
+
+  // ---------------------------------------------------------------- AI explanation
+
+  function loadExplanation() {
+    var token = ++state.explainToken;
+    var body = $("explain-body");
+    clear(body);
+    body.appendChild(el("div", { class: "skeleton", "aria-label": "Writing the explanation" },
+      el("span"), el("span"), el("span"), el("span")));
+    api.explain(state.extraction, state.fileName)
+      .then(function (x) { if (token === state.explainToken) { renderExplanation(x); } })
+      .catch(function (err) {
+        if (token !== state.explainToken) { return; }
+        clear(body);
+        body.appendChild(el("p", { class: "explain-error", text: "The explanation isn't available right now (" + (err.error || NETWORK_ERROR)
+          + "). The checks above still apply." }));
+      });
+  }
+
+  function renderExplanation(x) {
+    var body = $("explain-body");
+    clear(body);
+    if (x.summary) { body.appendChild(el("p", { class: "explain-summary", text: x.summary })); }
+    if (x.points && x.points.length) {
+      var list = el("ul", { class: "explain-points" });
+      x.points.forEach(function (p, i) {
+        var sev = (p.severity || "INFO").toLowerCase();
+        var li = el("li", { class: "explain-point sev-" + sev, style: "animation-delay:" + (i * 0.06) + "s" },
+          el("span", { class: "pdot", "aria-hidden": "true" }),
+          el("div", null,
+            el("h4", { text: p.title }),
+            p.explanation ? el("p", { text: p.explanation }) : null,
+            p.whatToCheck ? el("p", { class: "what" }, el("b", { text: "What to check: " }), p.whatToCheck) : null));
+        list.appendChild(li);
+      });
+      body.appendChild(list);
+    }
+    if (x.checklist && x.checklist.length) {
+      body.appendChild(el("p", { class: "checklist-title", text: "Before you decide" }));
+      var cl = el("ul", { class: "checklist" });
+      x.checklist.forEach(function (item, i) {
+        cl.appendChild(el("li", null, el("label", null,
+          el("input", { type: "checkbox", "aria-label": item, id: "check-item-" + i }), el("span", { text: item }))));
+      });
+      body.appendChild(cl);
+    }
   }
 
   // ---------------------------------------------------------------- the decision
@@ -563,9 +760,8 @@
   }
 
   function updateDecisionControls() {
-    var hasResult = !!state.result;
     var approve = $("confirm-btn");
-    if (!hasResult) {
+    if (!state.result) {
       approve.disabled = true;
       $("disapprove-btn").disabled = true;
       $("disapprove-confirm-btn").disabled = true;
@@ -595,6 +791,7 @@
       void stamp.offsetWidth; // restart the animation
       stamp.classList.add("thump");
     }
+    step("decision", decision === "DISAPPROVED" ? "fail" : "done", decision === "DISAPPROVED" ? "disapproved" : "approved");
     return new Promise(function (resolve) {
       setTimeout(function () { resetResult(); resolve(); }, STAMP_MS);
     });
@@ -647,8 +844,9 @@
     if (!state.extraction || state.busy) { return; }
     clearError();
     setBusy(true);
+    step("checks", "active", "re-checking");
     api.validate(state.extraction, state.fileName)
-      .then(renderResult)
+      .then(function (result) { renderResult(result); finishPipeline(result); })
       .catch(function (err) { showError(err.error || NETWORK_ERROR); })
       .then(function () { setBusy(false); });
   }
@@ -670,17 +868,44 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  // ---------------------------------------------------------------- history
+  // ---------------------------------------------------------------- history + hero stats
 
   function loadHistory() {
     return api.history()
-      .then(function (list) { renderHistory(list || []); })
+      .then(function (list) { renderHistory(list || []); renderStats(list || []); })
       .catch(function (err) {
         var box = $("history-content");
         clear(box);
         $("history-summary").textContent = "";
         box.appendChild(el("p", { class: "inline-error", text: "Could not load the history: " + (err.error || NETWORK_ERROR) }));
       });
+  }
+
+  function renderStats(list) {
+    var disapproved = list.filter(function (inv) { return inv.decision === "DISAPPROVED"; }).length;
+    var values = {
+      total: list.length,
+      approved: list.length - disapproved,
+      disapproved: disapproved,
+      flagged: list.filter(function (inv) { return inv.statusAtConfirm && inv.statusAtConfirm !== "READY"; }).length
+    };
+    Array.prototype.forEach.call(document.querySelectorAll("#hero-stats [data-stat]"), function (dd) {
+      countUp(dd, values[dd.getAttribute("data-stat")] || 0);
+    });
+  }
+
+  function countUp(node, target) {
+    var from = parseInt(node.textContent, 10) || 0;
+    if (prefersReducedMotion() || from === target) { node.textContent = String(target); return; }
+    var start = null, duration = 900;
+    function frame(t) {
+      if (start === null) { start = t; }
+      var p = Math.min(1, (t - start) / duration);
+      var eased = 1 - Math.pow(1 - p, 3);
+      node.textContent = String(Math.round(from + (target - from) * eased));
+      if (p < 1) { requestAnimationFrame(frame); }
+    }
+    requestAnimationFrame(frame);
   }
 
   function renderHistory(list) {
@@ -704,7 +929,7 @@
         el("td", { text: inv.vendorName || "–" }),
         el("td", { text: inv.invoiceNumber || "–" }),
         el("td", { text: formatDate(inv.invoiceDate) }),
-        el("td", { text: formatMoney(inv.total) }),
+        el("td", { class: "num", text: formatMoney(inv.total, inv.currency || null) }),
         el("td", null, el("span", { class: "badge " + (isNo ? "badge-disapproved" : "badge-approved"), text: isNo ? "Disapproved" : "Approved" })),
         el("td", null, el("span", { class: "badge badge-" + status.toLowerCase(), text: status ? status.charAt(0) + status.slice(1).toLowerCase() : "–" })),
         el("td", { class: "reason-cell", text: (isNo ? inv.disapprovalReason : inv.overrideReason) || "–" })));
@@ -713,7 +938,7 @@
       el("table", { class: "data-table", id: "history-table" },
         el("thead", null, el("tr", null,
           el("th", { scope: "col", text: "Decided" }),
-          el("th", { scope: "col", text: "Vendor" }),
+          el("th", { scope: "col", text: "Supplier" }),
           el("th", { scope: "col", text: "Invoice no." }),
           el("th", { scope: "col", text: "Invoice date" }),
           el("th", { scope: "col", text: "Total" }),
@@ -723,9 +948,33 @@
         tbody)));
   }
 
+  // ---------------------------------------------------------------- decoration
+
+  /** Draws the guilloché rosette in the hero (decorative SVG, no data). */
+  function drawGuilloche() {
+    var g = $("guilloche");
+    if (!g) { return; }
+    var defs = svg("defs");
+    var grad = svg("linearGradient", { id: "holo-line", x1: "0", y1: "0", x2: "1", y2: "1" });
+    [["0", "#22D3EE"], [".35", "#A78BFA"], [".7", "#F472B6"], ["1", "#FBBF24"]].forEach(function (s) {
+      grad.appendChild(svg("stop", { offset: s[0], "stop-color": s[1] }));
+    });
+    defs.appendChild(grad);
+    g.appendChild(defs);
+    var group = svg("g", { fill: "none", stroke: "url(#holo-line)", "stroke-width": "0.7" });
+    for (var i = 0; i < 48; i++) {
+      group.appendChild(svg("ellipse", { cx: "300", cy: "300", rx: "270", ry: "92", transform: "rotate(" + (i * 3.75) + " 300 300)", opacity: "0.55" }));
+    }
+    for (var j = 0; j < 36; j++) {
+      group.appendChild(svg("ellipse", { cx: "300", cy: "300", rx: "150", ry: "44", transform: "rotate(" + (j * 5) + " 300 300)", opacity: "0.45" }));
+    }
+    g.appendChild(group);
+  }
+
   // ---------------------------------------------------------------- wiring
 
   function init() {
+    drawGuilloche();
     var input = $("file-input");
     input.addEventListener("change", function () { selectFile(input.files && input.files[0]); });
 

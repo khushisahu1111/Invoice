@@ -1,0 +1,56 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  true,
+    "vendorName":  "Oakmere Joinery Ltd",
+    "vendorAddress":  "The Sawmill, Oakmere OK4 6JP",
+    "vendorVatNumber":  "GB 619 4402 75",
+    "customerName":  "Riverton Borough Council",
+    "invoiceNumber":  "INV-7741",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-11-03",
+    "dueDate":  "2026-12-03",
+    "currency":  "GBP",
+    "supplierCountry":  "GB",
+    "subtotal":  "480.00",
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "96.00",
+    "total":  "576.00",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "VAT",
+                         "rate":  "20",
+                         "taxableAmount":  null,
+                         "amount":  "96.00"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Replace fire door closers",
+                          "quantity":  "4",
+                          "unitPrice":  "85.00",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "340.00"
+                      },
+                      {
+                          "description":  "Ease and adjust doors",
+                          "quantity":  "2",
+                          "unitPrice":  "70.00",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "140.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "INV-7741",
+                                "INV-7742"
+                            ],
+    "expectedStatus":  "BLOCKED",
+    "expectedCheckCodes":  [
+                               "MULTIPLE_INVOICES"
+                           ],
+    "notes":  "Two separate invoices (INV-7741 and INV-7742) from the same supplier scanned into one file. Must be blocked (cannot be overridden)."
+}

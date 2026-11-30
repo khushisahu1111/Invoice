@@ -37,7 +37,9 @@ import com.invoicechecker.TestExtractions;
 import com.invoicechecker.ai.AiException;
 import com.invoicechecker.ai.AiNotConfiguredException;
 import com.invoicechecker.ai.AiRateLimitException;
+import com.invoicechecker.ai.ExplanationService;
 import com.invoicechecker.ai.ExtractionService;
+import com.invoicechecker.model.Explanation;
 import com.invoicechecker.check.DuplicateService;
 import com.invoicechecker.check.InvoiceCheckService;
 import com.invoicechecker.check.StatusService;
@@ -80,6 +82,9 @@ class InvoiceControllerTest {
 
 	@MockitoBean
 	private InvoiceStore store;
+
+	@MockitoBean
+	private ExplanationService explanationService;
 
 	@BeforeEach
 	void saveReturnsTheInvoiceWithAnId() {
@@ -426,6 +431,45 @@ class InvoiceControllerTest {
 						.content("{\"fileName\":\"x.pdf\",\"reason\":\"long enough reason\"}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error").value("Invalid request body"));
+	}
+
+	// ---- explain ----
+
+	@Test
+	void explainReturnsTheAiExplanation() throws Exception {
+		when(explanationService.explain(any(), any())).thenReturn(new Explanation(
+				"An office supplies invoice for GBP 300.00. All checks passed.",
+				List.of(new Explanation.Point("Everything adds up", "INFO", "Lines, VAT and total agree.", "Glance at the total.")),
+				List.of("Check the total matches the PDF.")));
+		Map<String, Object> body = new HashMap<>();
+		body.put("extraction", TestExtractions.clean().build());
+		body.put("fileName", "invoice.pdf");
+
+		mvc.perform(post("/api/invoices/explain").contentType(MediaType.APPLICATION_JSON)
+						.content(json.writeValueAsString(body)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.summary").value("An office supplies invoice for GBP 300.00. All checks passed."))
+				.andExpect(jsonPath("$.points[0].severity").value("INFO"))
+				.andExpect(jsonPath("$.checklist[0]").value("Check the total matches the PDF."));
+		verify(extractionService, never()).extract(any());
+	}
+
+	@Test
+	void explainWithoutExtractionIs400() throws Exception {
+		mvc.perform(post("/api/invoices/explain").contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error").value("Invalid request body"));
+	}
+
+	@Test
+	void explainWhenTheAiIsBusyIs429() throws Exception {
+		when(explanationService.explain(any(), any())).thenThrow(new AiRateLimitException());
+		Map<String, Object> body = new HashMap<>();
+		body.put("extraction", TestExtractions.clean().build());
+
+		mvc.perform(post("/api/invoices/explain").contentType(MediaType.APPLICATION_JSON)
+						.content(json.writeValueAsString(body)))
+				.andExpect(status().isTooManyRequests());
 	}
 
 	// ---- history ----

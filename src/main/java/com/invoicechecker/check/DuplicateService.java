@@ -50,6 +50,7 @@ public class DuplicateService {
 		String vendorKey = Normalizer.vendorKey(val(e.vendorName()));
 		Optional<BigDecimal> total = Money.parse(val(e.total()));
 		Optional<LocalDate> invoiceDate = DateParsing.parseIso(val(e.invoiceDate()));
+		String currency = val(e.currency());
 
 		Map<String, ConfirmedInvoice> candidates = new LinkedHashMap<>();
 		if (vendorKey != null) {
@@ -65,7 +66,8 @@ public class DuplicateService {
 			boolean sameNumber = numberKey != null && numberKey.equals(c.invoiceNumberKey());
 			boolean sameVendor = vendorKey != null && vendorKey.equals(c.vendorKey());
 			Optional<BigDecimal> theirTotal = Money.parse(c.total());
-			boolean sameTotal = total.isPresent() && theirTotal.isPresent()
+			boolean sameCurrency = currency == null || c.currency() == null || currency.equalsIgnoreCase(c.currency());
+			boolean sameTotal = sameCurrency && total.isPresent() && theirTotal.isPresent()
 					&& total.get().compareTo(theirTotal.get()) == 0;
 			Optional<LocalDate> theirDate = DateParsing.parseIso(c.invoiceDate());
 			boolean bothDates = invoiceDate.isPresent() && theirDate.isPresent();
@@ -128,7 +130,7 @@ public class DuplicateService {
 	}
 
 	private static String what(ConfirmedInvoice c) {
-		String amount = Money.parse(c.total()).map(Money::fmt).orElse(Objects.toString(c.total(), "?"));
+		String amount = Money.parse(c.total()).map(t -> Money.fmt(t, c.currency())).orElse(Objects.toString(c.total(), "?"));
 		return c.vendorName() + " invoice " + c.invoiceNumber() + " for " + amount;
 	}
 

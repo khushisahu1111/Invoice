@@ -1,0 +1,63 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Thornfield Garden Centre Ltd",
+    "vendorAddress":  "Old Mill Lane, Thornfield TF3 2QA",
+    "vendorVatNumber":  "GB 271 8459 03",
+    "customerName":  "Riverton Borough Council",
+    "invoiceNumber":  "TGC-88412",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-11-04",
+    "dueDate":  "2026-12-04",
+    "currency":  "GBP",
+    "supplierCountry":  "GB",
+    "subtotal":  "1164.80",
+    "discount":  "116.48",
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "209.66",
+    "total":  "1257.98",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "VAT",
+                         "rate":  "20",
+                         "taxableAmount":  null,
+                         "amount":  "209.66"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Raised timber planters (large)",
+                          "quantity":  "8",
+                          "unitPrice":  "75.00",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "600.00"
+                      },
+                      {
+                          "description":  "Topsoil, bulk bag (1 tonne)",
+                          "quantity":  "6",
+                          "unitPrice":  "68.00",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "408.00"
+                      },
+                      {
+                          "description":  "Mixed shrubs, 3L pots",
+                          "quantity":  "49",
+                          "unitPrice":  "3.20",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "156.80"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "TGC-88412"
+                            ],
+    "expectedStatus":  "READY",
+    "expectedCheckCodes":  [
+                               "TOTALS_RECONCILED"
+                           ],
+    "notes":  "10% trade discount on the subtotal before VAT. Reproduces the reported bug where discounts were flagged as a price/VAT difference. Expect an INFO note showing the arithmetic."
+}

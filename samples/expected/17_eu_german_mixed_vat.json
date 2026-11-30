@@ -1,0 +1,77 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Bäckerei \u0026 Feinkost Lindner GmbH",
+    "vendorAddress":  "Hauptstraße 12, 10115 Berlin",
+    "vendorVatNumber":  "DE298765431",
+    "customerName":  "Städtepartnerschaft Riverton e.V.",
+    "invoiceNumber":  "2026-1188",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-11-18",
+    "dueDate":  "2026-12-16",
+    "currency":  "EUR",
+    "supplierCountry":  "DE",
+    "subtotal":  "675.00",
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "76.05",
+    "total":  "751.05",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "USt.",
+                         "rate":  "7",
+                         "taxableAmount":  "435.00",
+                         "amount":  "30.45"
+                     },
+                     {
+                         "label":  "USt.",
+                         "rate":  "19",
+                         "taxableAmount":  "240.00",
+                         "amount":  "45.60"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Belegte Brötchen, Platte (12 St.)",
+                          "quantity":  "6",
+                          "unitPrice":  "32.50",
+                          "discount":  null,
+                          "vatRate":  "7",
+                          "lineTotal":  "195.00"
+                      },
+                      {
+                          "description":  "Kuchenbuffet",
+                          "quantity":  "1",
+                          "unitPrice":  "240.00",
+                          "discount":  null,
+                          "vatRate":  "7",
+                          "lineTotal":  "240.00"
+                      },
+                      {
+                          "description":  "Kaffee- und Getränkeservice",
+                          "quantity":  "1",
+                          "unitPrice":  "180.00",
+                          "discount":  null,
+                          "vatRate":  "19",
+                          "lineTotal":  "180.00"
+                      },
+                      {
+                          "description":  "Lieferung und Aufbau",
+                          "quantity":  "1",
+                          "unitPrice":  "60.00",
+                          "discount":  null,
+                          "vatRate":  "19",
+                          "lineTotal":  "60.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "2026-1188"
+                            ],
+    "expectedStatus":  "READY",
+    "expectedCheckCodes":  [
+
+                           ],
+    "notes":  "German invoice in German: comma decimals (1.234,56 EUR), dd.mm.yyyy dates, mixed VAT 7% (food) and 19% (service/delivery) with taxable amounts per rate."
+}

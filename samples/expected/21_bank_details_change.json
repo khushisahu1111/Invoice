@@ -1,0 +1,63 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Greystone Waste Services Ltd",
+    "vendorAddress":  "Depot 3, Quarry Lane, Greystone GS7 1TE",
+    "vendorVatNumber":  "GB 402 1176 58",
+    "customerName":  "Riverton Borough Council",
+    "invoiceNumber":  "GWS-61042",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-11-02",
+    "dueDate":  "2026-12-02",
+    "currency":  "GBP",
+    "supplierCountry":  "GB",
+    "subtotal":  "1092.80",
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "218.56",
+    "total":  "1311.36",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "VAT",
+                         "rate":  "20",
+                         "taxableAmount":  null,
+                         "amount":  "218.56"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Commercial waste collection, 1100L bins (lifts)",
+                          "quantity":  "52",
+                          "unitPrice":  "14.25",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "741.00"
+                      },
+                      {
+                          "description":  "Recycling collection, mixed (lifts)",
+                          "quantity":  "26",
+                          "unitPrice":  "11.80",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "306.80"
+                      },
+                      {
+                          "description":  "Duty of care annual certificate",
+                          "quantity":  "1",
+                          "unitPrice":  "45.00",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "45.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "GWS-61042"
+                            ],
+    "expectedStatus":  "REVIEW",
+    "expectedCheckCodes":  [
+                               "AI_NOTE"
+                           ],
+    "notes":  "Arithmetic is correct, but the invoice announces changed bank details: the classic mandate-fraud pattern. Must not be READY; the AI noting it makes it REVIEW."
+}

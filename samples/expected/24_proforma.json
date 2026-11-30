@@ -1,0 +1,55 @@
+{
+    "documentType":  "OTHER",
+    "multipleInvoices":  false,
+    "vendorName":  "Brightline Signs Ltd",
+    "vendorAddress":  "Unit 2, Canal Works, Brightley BL5 3RR",
+    "vendorVatNumber":  "GB 733 2085 16",
+    "customerName":  "Riverton Borough Council",
+    "invoiceNumber":  "PF-2290",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-11-16",
+    "dueDate":  null,
+    "currency":  "GBP",
+    "supplierCountry":  "GB",
+    "subtotal":  "3000.00",
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "600.00",
+    "total":  "3600.00",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "VAT",
+                         "rate":  "20",
+                         "taxableAmount":  null,
+                         "amount":  "600.00"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Illuminated fascia sign, 6m",
+                          "quantity":  "1",
+                          "unitPrice":  "2600.00",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "2600.00"
+                      },
+                      {
+                          "description":  "Installation (2 operatives, 1 day)",
+                          "quantity":  "1",
+                          "unitPrice":  "400.00",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "400.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "PF-2290"
+                            ],
+    "expectedStatus":  "BLOCKED",
+    "expectedCheckCodes":  [
+                               "NOT_AN_INVOICE"
+                           ],
+    "notes":  "A pro forma (a request for payment in advance), explicitly \u0027not a VAT invoice\u0027. Must not be processed as an invoice."
+}

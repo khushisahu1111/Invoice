@@ -38,7 +38,7 @@ class DuplicateServiceTest {
 		store = new InMemoryInvoiceStore();
 		service = new DuplicateService(store,
 				new AppProperties(new AppProperties.Gemini("", "m", "http://localhost", 5),
-						new BigDecimal("10000.00"), 365, new BigDecimal("0.02")),
+						java.util.Map.of(), null, 365, new BigDecimal("0.02")),
 				CLOCK);
 		// Already confirmed on 12 Nov 2026: ACME Ltd INV-0042, dated 16 Nov 2026, £120.00
 		store.save(confirmed("ACME Ltd", "INV-0042", "2026-11-16", "120.00"));
@@ -78,6 +78,14 @@ class DuplicateServiceTest {
 		store.save(disapproved("Kestrel Grounds Maintenance", "KGM-1100", "2026-08-01", "864.00"));
 
 		assertThat(check("Kestrel Grounds Maintenance", "KGM-1187", "2026-11-10", "864.00").checks()).isEmpty();
+	}
+
+	@Test
+	void sameAmountInADifferentCurrencyIsNotTheSameTotal() {
+		// ACME Ltd, £120.00 on 16 Nov is confirmed; a €120.00 invoice from them on the same day is not a duplicate.
+		DuplicateResult r = service.check(clean().withVendorName(high("ACME Ltd")).withInvoiceNumber(high("INV-0099"))
+				.withInvoiceDate("2026-11-16").withTotal("120.00").withCurrency("EUR").build());
+		assertThat(r.checks()).isEmpty();
 	}
 
 	@Test
@@ -220,7 +228,7 @@ class DuplicateServiceTest {
 	void emptyStoreIsNoMatch() {
 		store = new InMemoryInvoiceStore();
 		service = new DuplicateService(store,
-				new AppProperties(null, new BigDecimal("10000.00"), 365, new BigDecimal("0.02")), CLOCK);
+				new AppProperties(null, java.util.Map.of(), null, 365, new BigDecimal("0.02")), CLOCK);
 		assertThat(check("ACME Ltd", "INV-0042", "2026-11-16", "120.00").matches()).isEmpty();
 	}
 }

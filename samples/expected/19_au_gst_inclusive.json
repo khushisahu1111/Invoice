@@ -1,0 +1,63 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Wattle \u0026 Gum Catering Pty Ltd",
+    "vendorAddress":  "88 Smith Street, Fitzroy VIC 3065",
+    "vendorVatNumber":  "86 271 903 981",
+    "customerName":  "Riverton Trade Delegation",
+    "invoiceNumber":  "WG-3381",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-11-06",
+    "dueDate":  "2026-11-20",
+    "currency":  "AUD",
+    "supplierCountry":  "AU",
+    "subtotal":  null,
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "97.50",
+    "total":  "1072.50",
+    "pricesIncludeTax":  true,
+    "taxLines":  [
+                     {
+                         "label":  "GST",
+                         "rate":  null,
+                         "taxableAmount":  null,
+                         "amount":  "97.50"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Working lunch (per head)",
+                          "quantity":  "25",
+                          "unitPrice":  "27.50",
+                          "discount":  null,
+                          "vatRate":  null,
+                          "lineTotal":  "687.50"
+                      },
+                      {
+                          "description":  "Barista coffee cart (2 hours)",
+                          "quantity":  "1",
+                          "unitPrice":  "330.00",
+                          "discount":  null,
+                          "vatRate":  null,
+                          "lineTotal":  "330.00"
+                      },
+                      {
+                          "description":  "Delivery",
+                          "quantity":  "1",
+                          "unitPrice":  "55.00",
+                          "discount":  null,
+                          "vatRate":  null,
+                          "lineTotal":  "55.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "WG-3381"
+                            ],
+    "expectedStatus":  "READY",
+    "expectedCheckCodes":  [
+                               "OPTIONAL_MISSING"
+                           ],
+    "notes":  "Australian tax invoice with GST-inclusive prices: \u0027Total includes GST of .50\u0027 (1/11 of the total). No separate subtotal. Fictional checksum-valid ABN."
+}

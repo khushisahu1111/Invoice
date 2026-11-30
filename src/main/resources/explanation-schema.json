@@ -1,0 +1,21 @@
+{
+  "type": "OBJECT",
+  "properties": {
+    "summary": { "type": "STRING" },
+    "points": {
+      "type": "ARRAY",
+      "items": {
+        "type": "OBJECT",
+        "properties": {
+          "title":       { "type": "STRING" },
+          "severity":    { "type": "STRING", "enum": ["BLOCK", "REVIEW", "INFO"] },
+          "explanation": { "type": "STRING" },
+          "whatToCheck": { "type": "STRING" }
+        },
+        "required": ["title", "severity", "explanation", "whatToCheck"]
+      }
+    },
+    "checklist": { "type": "ARRAY", "items": { "type": "STRING" } }
+  },
+  "required": ["summary", "points", "checklist"]
+}

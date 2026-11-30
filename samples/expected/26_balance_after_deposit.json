@@ -1,0 +1,55 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Kingfisher Events Ltd",
+    "vendorAddress":  "Riverside Barns, Kingfisher Lane, Ashby Fold AF2 6NN",
+    "vendorVatNumber":  "GB 845 3307 19",
+    "customerName":  "Riverton Borough Council",
+    "invoiceNumber":  "KE-2026-388",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-11-17",
+    "dueDate":  "2026-12-01",
+    "currency":  "GBP",
+    "supplierCountry":  "GB",
+    "subtotal":  "1000.00",
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "200.00",
+    "total":  "1200.00",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "VAT",
+                         "rate":  "20",
+                         "taxableAmount":  null,
+                         "amount":  "200.00"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Marquee hire, 9m x 15m (2 days)",
+                          "quantity":  "1",
+                          "unitPrice":  "650.00",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "650.00"
+                      },
+                      {
+                          "description":  "Staging and PA system",
+                          "quantity":  "1",
+                          "unitPrice":  "350.00",
+                          "discount":  null,
+                          "vatRate":  "20",
+                          "lineTotal":  "350.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "KE-2026-388"
+                            ],
+    "expectedStatus":  "REVIEW",
+    "expectedCheckCodes":  [
+                               "AI_NOTE"
+                           ],
+    "notes":  "Invoice total 1,200.00 but a 300.00 deposit was already paid, so only 900.00 is due. The total must be the invoice total, and the AI should note that the balance due differs, so the clerk pays the right amount."
+}

@@ -17,11 +17,14 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.invoicechecker.ai.ExplanationService;
 import com.invoicechecker.ai.ExtractionService;
 import com.invoicechecker.check.InvoiceCheckService;
 import com.invoicechecker.model.ConfirmRequest;
 import com.invoicechecker.model.ConfirmedInvoice;
 import com.invoicechecker.model.DisapproveRequest;
+import com.invoicechecker.model.ExplainRequest;
+import com.invoicechecker.model.Explanation;
 import com.invoicechecker.model.Extraction;
 import com.invoicechecker.model.InvoiceResult;
 import com.invoicechecker.store.InvoiceStore;
@@ -40,13 +43,15 @@ public class InvoiceController {
 	private final ExtractionService extractionService;
 	private final InvoiceCheckService invoiceCheckService;
 	private final InvoiceStore store;
+	private final ExplanationService explanationService;
 
 	public InvoiceController(FileGuard fileGuard, ExtractionService extractionService,
-			InvoiceCheckService invoiceCheckService, InvoiceStore store) {
+			InvoiceCheckService invoiceCheckService, InvoiceStore store, ExplanationService explanationService) {
 		this.fileGuard = fileGuard;
 		this.extractionService = extractionService;
 		this.invoiceCheckService = invoiceCheckService;
 		this.store = store;
+		this.explanationService = explanationService;
 	}
 
 	@GetMapping("/health")
@@ -81,6 +86,19 @@ public class InvoiceController {
 		log.info("Confirmed: file={} status={} acknowledged={} override={}",
 				request.fileName(), saved.statusAtConfirm(), saved.acknowledged(), saved.overrideReason() != null);
 		return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+	}
+
+	/**
+	 * A plain-language explanation of the result for the clerk, written by the AI. The checks are re-run on the
+	 * server first; the AI explains them and never decides. No file is sent, only the extracted values and checks.
+	 */
+	@PostMapping(path = "/invoices/explain", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public Explanation explain(@Valid @RequestBody ExplainRequest request) {
+		long start = System.nanoTime();
+		Explanation explanation = explanationService.explain(request.extraction(), request.fileName());
+		log.info("Explained: file={} points={} durationMs={}", request.fileName(), explanation.points().size(),
+				(System.nanoTime() - start) / 1_000_000);
+		return explanation;
 	}
 
 	/** The clerk rejects the invoice, with a reason. Always allowed; 400 if the reason is too short. */

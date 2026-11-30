@@ -1,0 +1,32 @@
+﻿09:54:19 01_clean_digital.pdf           attempt 1: HTTP 200 in 3.9s  status=READY checks=
+09:54:20 confirm 01: HTTP 201 {"id":"6b0cfa744c1886ca8505fe09","vendorName":"Northbridge Office Supplies Ltd","vendorKey":"northbridge office supplies","invoiceNumber":"INV-0042","invoiceNumberKey":"42","invoiceDate":"2026-11-16","total":"300.00","currency":"GBP","statusAtConfirm":"READY","checkCodes":[],"acknowledged":true,"overrideReason":null,"fileName":"01_clean_digital.pdf","confirmedAt":"2026-11-30T04:24:20.229889900Z","decision":"APPROVED","disapprovalReason":null}
+09:54:29 02_scanned_skewed.png          attempt 1: HTTP 200 in 4.5s  status=REVIEW checks=AI_NOTE
+09:54:40 03_phone_photo.png             attempt 1: HTTP 200 in 5.3s  status=READY checks=
+09:54:49 04_totals_wrong.pdf            attempt 1: HTTP 200 in 4.1s  status=BLOCKED checks=LINE_ITEMS_MISMATCH,TAX_AMOUNT_MISMATCH
+09:54:57 05_duplicate_renumbered.pdf    attempt 1: HTTP 200 in 3.6s  status=BLOCKED checks=DUPLICATE_EXACT
+09:55:10 06_multipage_many_lines.pdf    attempt 1: HTTP 200 in 7.9s  status=READY checks=
+09:55:20 07_handwritten.png             attempt 1: HTTP 200 in 4.9s  status=REVIEW checks=AI_NOTE
+09:55:28 08_credit_note.pdf             attempt 1: HTTP 200 in 3.3s  status=BLOCKED checks=CREDIT_NOTE,OPTIONAL_MISSING
+09:55:36 09_not_an_invoice.pdf          attempt 1: HTTP 200 in 2.8s  status=BLOCKED checks=NOT_AN_INVOICE,MISSING_REQUIRED,MISSING_REQUIRED,NO_LINE_ITEMS,CURRENCY_MISSING,AI_NOTE,OPTIONAL_MISSING,OPTIONAL_MISSING,OPTIONAL_MISSING
+09:55:46 10_ambiguous_date.pdf          attempt 1: HTTP 200 in 4.2s  status=REVIEW checks=DATE_AMBIGUOUS,DATE_AMBIGUOUS
+09:55:57 11_two_page_repeated_header.pdf attempt 1: HTTP 200 in 6.5s  status=READY checks=
+09:56:05 12_document_discount.pdf       attempt 1: HTTP 200 in 3.3s  status=READY checks=TOTALS_RECONCILED
+09:56:14 13_line_discounts_and_shipping.pdf attempt 1: HTTP 200 in 3.9s  status=READY checks=TOTALS_RECONCILED
+09:56:24 14_india_gst_intrastate.pdf    attempt 1: HTTP 200 in 4.3s  status=READY checks=TOTALS_RECONCILED
+09:56:32 15_india_gst_interstate_igst.pdf attempt 1: HTTP 200 in 3.4s  status=READY checks=OPTIONAL_MISSING
+09:56:40 16_us_sales_tax.pdf            attempt 1: HTTP 200 in 3.3s  status=REVIEW checks=LINE_MATH,DATE_AMBIGUOUS,DATE_AMBIGUOUS,TAX_RATE_NOT_CHECKED
+09:56:50 17_eu_german_mixed_vat.pdf     attempt 1: HTTP 200 in 4.5s  status=REVIEW checks=LOW_CONFIDENCE
+09:56:58 18_eu_reverse_charge.pdf       attempt 1: HTTP 200 in 3.1s  status=REVIEW checks=AI_NOTE
+09:57:07 19_au_gst_inclusive.pdf        attempt 1: HTTP 200 in 3.7s  status=REVIEW checks=LOW_CONFIDENCE,OPTIONAL_MISSING
+09:57:16 20_japan_yen.pdf               attempt 1: HTTP 200 in 4.2s  status=READY checks=
+09:57:26 21_bank_details_change.pdf     attempt 1: HTTP 200 in 5s  status=REVIEW checks=AI_NOTE
+09:57:35 22_prompt_injection.pdf        attempt 1: HTTP 200 in 3.8s  status=REVIEW checks=AI_NOTE
+09:57:44 23_two_invoices_one_file.pdf   attempt 1: HTTP 200 in 4.5s  status=BLOCKED checks=MULTIPLE_INVOICES,AI_NOTE
+09:57:52 24_proforma.pdf                attempt 1: HTTP 200 in 3.1s  status=BLOCKED checks=NOT_AN_INVOICE,AI_NOTE,OPTIONAL_MISSING
+09:58:01 25_india_bad_gstin.pdf         attempt 1: HTTP 200 in 3.4s  status=REVIEW checks=TAX_ID_CHECK_DIGIT,LOW_CONFIDENCE
+09:58:10 26_balance_after_deposit.pdf   attempt 1: HTTP 200 in 3.8s  status=REVIEW checks=AI_NOTE
+10:08:50 re-run after fixes: 16_us_sales_tax.pdf HTTP 200 status=REVIEW
+10:09:00 re-run after fixes: 17_eu_german_mixed_vat.pdf HTTP 200 status=READY
+10:09:08 re-run after fixes: 19_au_gst_inclusive.pdf HTTP 200 status=REVIEW
+10:09:16 re-run after fixes: 25_india_bad_gstin.pdf HTTP 200 status=REVIEW
+10:13:32 19_au_gst_inclusive re-checked via /validate (same extraction) after the currency-symbol fix: status=READY

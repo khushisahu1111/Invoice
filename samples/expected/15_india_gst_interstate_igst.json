@@ -1,0 +1,55 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Vastra Textiles LLP",
+    "vendorAddress":  "Plot 22, GIDC Sachin, Surat, Gujarat 394230",
+    "vendorVatNumber":  "24AALFV7316K1ZS",
+    "customerName":  "Tejas Retail Pvt Ltd",
+    "invoiceNumber":  "VT/1127",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-10-21",
+    "dueDate":  null,
+    "currency":  "INR",
+    "supplierCountry":  "IN",
+    "subtotal":  "83500.00",
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "4175.00",
+    "total":  "87675.00",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "IGST",
+                         "rate":  "5",
+                         "taxableAmount":  null,
+                         "amount":  "4175.00"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Cotton shirting fabric (metres)",
+                          "quantity":  "250",
+                          "unitPrice":  "184.00",
+                          "discount":  null,
+                          "vatRate":  "5",
+                          "lineTotal":  "46000.00"
+                      },
+                      {
+                          "description":  "Poly-viscose suiting (metres)",
+                          "quantity":  "120",
+                          "unitPrice":  "312.50",
+                          "discount":  null,
+                          "vatRate":  "5",
+                          "lineTotal":  "37500.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "VT/1127"
+                            ],
+    "expectedStatus":  "READY",
+    "expectedCheckCodes":  [
+                               "OPTIONAL_MISSING"
+                           ],
+    "notes":  "Inter-state Indian GST invoice (Gujarat to Maharashtra): IGST 5% only. No due date printed (45 days terms)."
+}

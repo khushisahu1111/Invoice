@@ -1,0 +1,53 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Shree Ganesh Office Solutions Pvt Ltd",
+    "vendorAddress":  "No. 48, 2nd Cross, Jayanagar 4th Block, Bengaluru, Karnataka 560011",
+    "vendorVatNumber":  "29AAKCR4521M1ZX",
+    "customerName":  "Nexora Technologies Pvt Ltd",
+    "invoiceNumber":  "SGOS/2026-27/0431",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-11-19",
+    "dueDate":  "2026-12-19",
+    "currency":  "INR",
+    "supplierCountry":  "IN",
+    "subtotal":  "42000.00",
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "7560.00",
+    "total":  "49560.00",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "CGST",
+                         "rate":  "9",
+                         "taxableAmount":  null,
+                         "amount":  "3780.00"
+                     },
+                     {
+                         "label":  "SGST",
+                         "rate":  "9",
+                         "taxableAmount":  null,
+                         "amount":  "3780.00"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Annual AMC, network switches",
+                          "quantity":  "1",
+                          "unitPrice":  "42000.00",
+                          "discount":  null,
+                          "vatRate":  "18",
+                          "lineTotal":  "42000.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "SGOS/2026-27/0431"
+                            ],
+    "expectedStatus":  "REVIEW",
+    "expectedCheckCodes":  [
+                               "TAX_ID_CHECK_DIGIT"
+                           ],
+    "notes":  "Same supplier as #14, but its GSTIN is printed with the last character mistyped (Z X instead of Z W): the format is fine but the check digit fails."
+}

@@ -1,0 +1,65 @@
+{
+    "documentType":  "INVOICE",
+    "multipleInvoices":  false,
+    "vendorName":  "Hudson Lane Print Co.",
+    "vendorAddress":  "210 W 29th Street, New York, NY 10001",
+    "vendorVatNumber":  null,
+    "customerName":  "Riverton Sister City Office",
+    "invoiceNumber":  "HLP-5530",
+    "purchaseOrderNumber":  null,
+    "invoiceDate":  "2026-04-11",
+    "dueDate":  "2026-05-11",
+    "currency":  "USD",
+    "supplierCountry":  "US",
+    "subtotal":  "585.00",
+    "discount":  null,
+    "otherCharges":  null,
+    "roundingAdjustment":  null,
+    "vatAmount":  "51.92",
+    "total":  "636.92",
+    "pricesIncludeTax":  false,
+    "taxLines":  [
+                     {
+                         "label":  "Sales tax",
+                         "rate":  "8.875",
+                         "taxableAmount":  null,
+                         "amount":  "51.92"
+                     }
+                 ],
+    "lineItems":  [
+                      {
+                          "description":  "Business cards, 2-sided (per card)",
+                          "quantity":  "2000",
+                          "unitPrice":  "0.045",
+                          "discount":  null,
+                          "vatRate":  "",
+                          "lineTotal":  "90.00"
+                      },
+                      {
+                          "description":  "Tri-fold brochures",
+                          "quantity":  "500",
+                          "unitPrice":  "0.62",
+                          "discount":  null,
+                          "vatRate":  "",
+                          "lineTotal":  "310.00"
+                      },
+                      {
+                          "description":  "Poster 24x36 in",
+                          "quantity":  "10",
+                          "unitPrice":  "18.50",
+                          "discount":  null,
+                          "vatRate":  "",
+                          "lineTotal":  "185.00"
+                      }
+                  ],
+    "invoiceNumbersFound":  [
+                                "HLP-5530"
+                            ],
+    "expectedStatus":  "REVIEW",
+    "expectedCheckCodes":  [
+                               "DATE_AMBIGUOUS",
+                               "DATE_AMBIGUOUS",
+                               "TAX_RATE_NOT_CHECKED"
+                           ],
+    "notes":  "US invoice: dates 04/11/2026 and 05/11/2026 are month/day (11 April, 11 May 2026). New York sales tax 8.875%, no tax ID. Expect both dates flagged as ambiguous and read month first."
+}
